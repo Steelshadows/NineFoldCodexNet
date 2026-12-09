@@ -1,14 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ninefold-codex-net",
+  "name": "ninefoldcodexnet",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-09",
+  "keep_vars": true,
   "assets": { "directory": "./public" },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "ninefold-codex-net",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_name": "ninefoldcodex",
+      "database_id": "fd6da1a0-eafe-46e3-8775-ca7ce10578b8"
     }
   ],
   "ratelimits": [
