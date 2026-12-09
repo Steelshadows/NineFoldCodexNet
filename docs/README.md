@@ -1,12 +1,12 @@
 # NineFoldCodexNet platform design
 
-Draft for review. NineFoldCodexNet is a phone-first web app platform with a C# backend. The same site gives phone and desktop users access to the same features. The first milestone gives the owner a secure administrator sign-in and a working Hello World module.
+NineFoldCodexNet is a phone-first web app platform with a TypeScript backend on Cloudflare Workers and D1. The initial deployment targets Cloudflare's free tiers. The same site gives phone and desktop users access to the same features. The first milestone gives the owner a secure administrator sign-in and a working Hello World module.
 
 ## Release priorities
 
 | Milestone | Scope |
 | --- | --- |
-| Owner access and Hello World | Provision the owner's administrator account, complete MFA, and sign in from phone or desktop. Open Hello World from Home and see the greeting. Establish the account and authorization boundaries for later admin tools. |
+| Owner access and Hello World | Provision the owner's administrator account, create a user-verified passkey, and sign in from phone or desktop. Open Hello World from Home and see the greeting. Establish the account and authorization boundaries for later admin tools. |
 | Invite other members | Add basic invite issuance and acceptance before onboarding other people. Invited users start as members and can access eligible modules. |
 | Broader administration | Add invitation management, user suspension and restoration, role changes, and an activity view once the first few apps and actual usage justify them. |
 
@@ -16,7 +16,7 @@ The invitation design still proposes administrator-issued, single-use invitation
 
 ## Design drafts
 
-- [Architecture](architecture.md) covers the C# stack, module boundaries, data ownership, and hosting.
+- [Architecture](architecture.md) covers the Cloudflare stack, module boundaries, data ownership, and deployment.
 - [Identity and administration](identity-and-administration.md) covers sign-in, invitation redemption, roles, and administrative actions.
 - [User experience](user-experience.md) covers screens, navigation, and how the layouts adapt across devices.
 
@@ -24,7 +24,7 @@ The [archived discovery plan](<Project discovery plan.docx.old>) records an earl
 
 ## What to verify first
 
-- The owner can activate the administrator account, enroll MFA, and complete sign-in on phone and desktop. Keyboard users can complete the desktop flow.
+- The owner can activate the administrator account, enroll a passkey, and complete sign-in on phone and desktop. Keyboard users can complete the desktop flow.
 - Hello World appears in the module navigation and opens at its own authenticated route. A signed-out visitor following the direct link is asked to sign in and returns to Hello World afterward.
 - The server distinguishes owner and member access. A member test account is denied at an administrator-only endpoint.
 - When a module first adds personal records, verify isolation with two member accounts. Each can read and change their own records, and requests for the other member's records are denied.

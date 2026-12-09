@@ -1,0 +1,25 @@
+{
+  "name": "ninefold-codex-net",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "assets": "esbuild src/passkeys-browser.ts --bundle --minify --outfile=public/passkeys.js",
+    "dev": "npm run assets && wrangler dev",
+    "check": "tsc --noEmit",
+    "build": "npm run check && npm run assets && wrangler deploy --dry-run --outdir .wrangler/build",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "owner:setup": "node scripts/owner-setup.mjs"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261207.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "wrangler": "4.172.1"
+  }
+}
