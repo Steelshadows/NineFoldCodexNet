@@ -8,7 +8,6 @@
 | Interface | Server-rendered HTML, responsive CSS, and Workers Static Assets | Shared phone and desktop layouts with normal links and forms. The browser bundle handles passkey prompts. |
 | Identity | SimpleWebAuthn and D1-backed sessions | User-verified passkeys, one-time owner setup, and backup passkeys. |
 | Persistence | Cloudflare D1 with checked-in SQLite migrations | A D1 binding supplies database access directly to the Worker. |
-| Email | Transactional email over HTTPS | Reserved for future invitations and account recovery. |
 
 Deploy the first release as a **modular monolith**, with one Worker that serves the site and composes the platform and feature modules.
 
@@ -22,8 +21,6 @@ flowchart LR
     Accounts --> DB[("Cloudflare D1")]
     Admin --> DB
     Modules --> DB
-    Accounts --> Mail["Transactional mail"]
-    Admin --> Mail
 ```
 
 ## Module boundaries
@@ -49,4 +46,4 @@ Use Wrangler and a local D1 database for development. Serve only the assets in `
 
 Before going live, create a production D1 database, apply the reviewed migrations, and set the site's canonical HTTPS origin. Enroll the owner on the final hostname. Verify owner setup, passkey sign-in, backup passkey enrollment, and Hello World on the deployed Free-plan Worker. Track Worker CPU time and D1 usage against the free allowances. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 
-Use D1 prepared statements and atomic batches for related application writes. Test invitation retries and concurrent redemption when member onboarding is added. [D1 batch semantics](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+Use D1 prepared statements and atomic batches for related application writes. Invitation redemption checks expiry and prior use again in the batch that creates the account and passkey. [D1 batch semantics](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)

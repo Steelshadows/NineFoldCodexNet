@@ -1,6 +1,6 @@
 import { canAddPasskey, configuredOrigin, getSession, handleAuth, type Env } from "./auth";
 import { modules, modulePath, visibleModules } from "./modules";
-import { account, administration, home, ownerSetup, page, signIn } from "./pages";
+import { account, administration, home, invitation, ownerSetup, page, signIn } from "./pages";
 
 const pagePaths = new Set(["/", "/account", "/admin", ...modules.map(modulePath)]);
 
@@ -15,12 +15,15 @@ async function route(request: Request, env: Env, origin: URL) {
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
   if (path === "/sign-in") {
     const next = url.searchParams.get("next") ?? "/";
-    return signIn(pagePaths.has(next) ? next : "/", url.searchParams.get("setup") === "complete");
+    const enrolled = url.searchParams.get("setup") === "complete" ? "owner"
+      : url.searchParams.get("invite") === "complete" ? "member" : undefined;
+    return signIn(pagePaths.has(next) ? next : "/", enrolled);
   }
   if (path === "/setup") {
     const existing = await env.DB.prepare("SELECT id FROM users LIMIT 1").first();
     return existing ? redirect("/sign-in") : ownerSetup();
   }
+  if (path === "/invite") return invitation(await getSession(request, env.DB, origin));
 
   if (!pagePaths.has(path)) return page("Page not found", "<h1>Page not found</h1>", { status: 404 });
   const session = await getSession(request, env.DB, origin);

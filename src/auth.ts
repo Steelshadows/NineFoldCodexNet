@@ -22,7 +22,8 @@ export interface Session {
   createdAt: number;
 }
 
-type ChallengeKind = "setup" | "sign-in" | "backup";
+type EnrollmentKind = "setup" | "invite";
+type ChallengeKind = EnrollmentKind | "sign-in" | "backup";
 
 interface Challenge {
   value: string;
@@ -40,7 +41,24 @@ interface Passkey {
 const sessionLifetime = 24 * 60 * 60;
 const challengeLifetime = 5 * 60;
 const recentSignIn = 5 * 60;
+export const invitationHours = 72;
 const opaqueToken = /^[a-f0-9]{64}$/;
+
+// Use the same availability condition when issuing a challenge and when creating the account.
+const enrollment = {
+  setup: {
+    pending: `FROM owner_setup
+      WHERE token_hash = ? AND expires_at > ? AND NOT EXISTS (SELECT 1 FROM users)`,
+    role: "administrator",
+    unavailable: "This setup code is unavailable or has expired.",
+  },
+  invite: {
+    pending: `FROM member_invitations
+      WHERE token_hash = ? AND expires_at > ? AND redeemed_at IS NULL`,
+    role: "member",
+    unavailable: "This invitation is unavailable. Ask your administrator for a new link.",
+  },
+} as const;
 
 function now() {
   return Math.floor(Date.now() / 1000);
@@ -56,6 +74,16 @@ function toHex(bytes: Uint8Array) {
 
 async function hash(value: string) {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+
+async function createMemberInvitation(db: D1Database, origin: URL, issuedBy: string) {
+  const code = token();
+  const time = now();
+  const result = await db.prepare(`
+    INSERT INTO member_invitations (token_hash, issued_by, issued_at, expires_at)
+    SELECT ?, id, ?, ? FROM users WHERE id = ? AND active = 1 AND role = 'administrator'
+  `).bind(await hash(code), time, time + invitationHours * 3600, issuedBy).run();
+  return result.meta.changes === 1 ? new URL(`/invite#${code}`, origin).href : null;
 }
 
 function cookieName(name: string, origin: URL) {
@@ -148,24 +176,22 @@ async function registrationOptions(db: D1Database, origin: URL, userId: string) 
   });
 }
 
-async function setupOptions(db: D1Database, origin: URL, code: unknown) {
+async function enrollmentOptions(db: D1Database, origin: URL, kind: EnrollmentKind, code: unknown) {
+  const { pending, unavailable } = enrollment[kind];
   if (typeof code !== "string" || !opaqueToken.test(code)) {
-    return failed("Enter a valid owner setup code.");
+    return failed(kind === "setup" ? "Enter a valid owner setup code." : unavailable);
   }
   const digest = await hash(code);
-  const setup = await db.prepare(`
-    SELECT singleton FROM owner_setup
-    WHERE token_hash = ? AND expires_at > ? AND NOT EXISTS (SELECT 1 FROM users)
-  `).bind(digest, now()).first();
-  if (!setup) return failed("This setup code is unavailable or has expired.");
+  const available = await db.prepare(`SELECT 1 ${pending}`).bind(digest, now()).first();
+  if (!available) return failed(unavailable);
   const userId = crypto.randomUUID();
   const options = await registrationOptions(db, origin, userId);
-  const challenge = await saveChallenge(db, "setup", options.challenge, origin, userId, digest);
+  const challenge = await saveChallenge(db, kind, options.challenge, origin, userId, digest);
   return reply(options, 200, [challenge]);
 }
 
 async function completeRegistration(
-  request: Request, db: D1Database, origin: URL, kind: "setup" | "backup",
+  request: Request, db: D1Database, origin: URL, kind: EnrollmentKind | "backup",
   response: unknown, session?: Session,
 ) {
   const challenge = await consumeChallenge(request, db, origin, kind);
@@ -190,24 +216,24 @@ async function completeRegistration(
     INSERT INTO passkeys (id, user_id, public_key, counter) VALUES (?, ?, ?, ?)
   `).bind(credential.id, challenge.user_id, isoBase64URL.fromBuffer(credential.publicKey), credential.counter);
 
-  if (kind === "setup") {
+  if (kind !== "backup") {
+    const { pending, role, unavailable } = enrollment[kind];
+    const time = now();
+    const markUsed = kind === "setup"
+      ? db.prepare("DELETE FROM owner_setup WHERE token_hash = ?").bind(challenge.setup_hash)
+      : db.prepare("UPDATE member_invitations SET redeemed_by = ?, redeemed_at = ? WHERE token_hash = ?")
+        .bind(challenge.user_id, time, challenge.setup_hash);
     try {
       await db.batch([
-        db.prepare(`
-          INSERT INTO users (id, role)
-          SELECT ?, 'administrator' FROM owner_setup
-          WHERE token_hash = ? AND expires_at > ? AND NOT EXISTS (SELECT 1 FROM users)
-        `).bind(challenge.user_id, challenge.setup_hash, now()),
+        db.prepare(`INSERT INTO users (id, role) SELECT ?, ? ${pending}`)
+          .bind(challenge.user_id, role, challenge.setup_hash, time),
         insertKey,
-        db.prepare("DELETE FROM owner_setup WHERE token_hash = ?").bind(challenge.setup_hash),
+        markUsed,
       ]);
     } catch (error) {
-      // If the guarded user insert did not run, the foreign key rolls back the batch.
-      const current = await db.prepare(`
-        SELECT singleton FROM owner_setup WHERE token_hash = ? AND expires_at > ?
-          AND NOT EXISTS (SELECT 1 FROM users)
-      `).bind(challenge.setup_hash, now()).first();
-      if (!current) return failed("Owner setup is no longer available.", 409);
+      // If the authorization expired or was used concurrently, the passkey's foreign key rolls back the batch.
+      const current = await db.prepare(`SELECT 1 ${pending}`).bind(challenge.setup_hash, now()).first();
+      if (!current) return failed(unavailable, 409);
       throw error;
     }
   } else {
@@ -277,6 +303,7 @@ async function completeSignIn(request: Request, db: D1Database, origin: URL, raw
 
 const authRoutes = new Set([
   "/auth/setup/options", "/auth/setup/verify", "/auth/sign-in/options", "/auth/sign-in/verify",
+  "/auth/invitations/create", "/auth/invite/options", "/auth/invite/verify",
   "/auth/backup/options", "/auth/backup/verify", "/auth/sign-out",
 ]);
 
@@ -334,9 +361,24 @@ export async function handleAuth(request: Request, env: Env, origin: URL, path: 
 
   switch (path) {
     case "/auth/setup/options":
-      return setupOptions(DB, origin, data.code);
+      return enrollmentOptions(DB, origin, "setup", data.code);
     case "/auth/setup/verify":
       return completeRegistration(request, DB, origin, "setup", data.response);
+    case "/auth/invitations/create": {
+      const session = await getSession(request, DB, origin);
+      if (session?.role !== "administrator") return failed("Administrator access is required.", 403);
+      const url = await createMemberInvitation(DB, origin, session.userId);
+      return url ? reply({ url }, 201) : failed("Administrator access is required.", 403);
+    }
+    case "/auth/invite/options":
+    case "/auth/invite/verify": {
+      if (await getSession(request, DB, origin)) {
+        return failed("Sign out before accepting an invitation.", 409);
+      }
+      return path === "/auth/invite/verify"
+        ? completeRegistration(request, DB, origin, "invite", data.response)
+        : enrollmentOptions(DB, origin, "invite", data.code);
+    }
     case "/auth/sign-in/options":
       return signInOptions(DB, origin);
     case "/auth/sign-in/verify":

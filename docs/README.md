@@ -7,12 +7,12 @@ NineFoldCodexNet is a phone-first web app platform with a TypeScript backend on 
 | Milestone | Scope |
 | --- | --- |
 | Owner access and Hello World | Provision the owner's administrator account, create a user-verified passkey, and sign in from phone or desktop. Open Hello World from Home and see the greeting. Establish the account and authorization boundaries for later admin tools. |
-| Invite other members | Add basic invite issuance and acceptance before onboarding other people. Invited users start as members and can access eligible modules. |
+| Invite other members | Administrators create private links that can be used once within 72 hours. Invited users enroll a passkey, sign in as members, and can access eligible modules. |
 | Broader administration | Add invitation management, user suspension and restoration, role changes, and an activity view once the first few apps and actual usage justify them. |
 
 Each member's module data is private to their account by default. The architecture leaves room for specific future modules to share datasets under their own access rules. Hello World displays a greeting and has no data to store.
 
-The invitation design still proposes administrator-issued, single-use invitations tied to an email address. Confirm who can issue invitations and whether email binding fits the intended onboarding before opening registration to other people.
+Administrators share invitation links directly. Verified email addresses and automated delivery can be added when onboarding needs them.
 
 ## Design drafts
 
@@ -27,4 +27,5 @@ The [archived discovery plan](<Project discovery plan.docx.old>) records an earl
 - The owner can activate the administrator account, enroll a passkey, and complete sign-in on phone and desktop. Keyboard users can complete the desktop flow.
 - Hello World appears in the module navigation and opens at its own authenticated route. A signed-out visitor following the direct link is asked to sign in and returns to Hello World afterward.
 - The server distinguishes owner and member access. A member test account is denied at an administrator-only endpoint.
+- An administrator can issue an invitation, and one recipient can redeem it for a member account. Reuse and expired links are rejected.
 - When a module first adds personal records, verify isolation with two member accounts. Each can read and change their own records, and requests for the other member's records are denied.

@@ -1,4 +1,4 @@
-import type { Session } from "./auth";
+import { invitationHours, type Session } from "./auth";
 import { modulePath, visibleModules } from "./modules";
 
 function escape(text: string) {
@@ -45,12 +45,14 @@ export function page(
 </html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
-export function signIn(next: string, setupComplete: boolean) {
+export function signIn(next: string, enrolled?: "owner" | "member") {
+  const message = enrolled
+    ? `Your ${enrolled} account is ready. Sign in with the passkey you just created.`
+    : "Use your passkey to open NineFold.";
   return page("Sign in", `
     <section class="panel auth-panel">
       <h1>Sign in</h1>
-      <p>${setupComplete ? "Your owner account is ready. Sign in with the passkey you just created."
-        : "Use your passkey to open NineFold."}</p>
+      <p>${message}</p>
       <form method="post" data-passkey="sign-in" data-next="${escape(next)}">
         <button type="submit">Sign in with a passkey</button>
         <p id="feedback" role="status"></p>
@@ -73,6 +75,22 @@ export function ownerSetup() {
       </form>
       <noscript>Enable JavaScript to create your passkey.</noscript>
     </section>`, { passkeys: true });
+}
+
+export function invitation(session: Session | null) {
+  return page("Accept invitation", `
+    <section class="panel auth-panel">
+      <h1>Accept invitation</h1>
+      ${session
+        ? `<p>You’re already signed in. To create a separate account, open the invitation in a private window or sign out and reopen the link.</p>
+          <a class="action" href="/account">Go to Account</a>`
+        : `<p>Create a passkey to join NineFold.</p>
+          <form method="post" data-passkey="invite">
+            <button type="submit">Create passkey</button>
+            <p id="feedback" role="status"></p>
+          </form>
+          <noscript>Enable JavaScript to create your passkey.</noscript>`}
+    </section>`, { session, passkeys: !session });
 }
 
 export function home(session: Session) {
@@ -110,5 +128,20 @@ export function administration(session: Session) {
       <h2>Access</h2>
       <p>You are signed in as an administrator.</p>
       <a class="action" href="/account">Manage your passkeys</a>
-    </section>`, { session, path: "/admin" });
+    </section>
+    <section class="panel">
+      <h2>Member invitations</h2>
+      <p>Create a private link for one person. The link can be used once and expires in ${invitationHours} hours.</p>
+      <form method="post" action="/auth/invitations/create" id="create-invitation">
+        <button type="submit">Create invitation</button>
+      </form>
+      <div id="issued-invitation" hidden>
+        <p>Copy this link and share it privately with the person you want to invite.</p>
+        <label for="invitation-link">Invitation link</label>
+        <input id="invitation-link" type="text" readonly>
+        <button type="button" class="secondary" id="copy-invitation">Copy link</button>
+      </div>
+      <p id="feedback" role="status"></p>
+      <noscript>Enable JavaScript to create an invitation.</noscript>
+    </section>`, { session, path: "/admin", passkeys: true });
 }
