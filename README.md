@@ -22,7 +22,7 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
 ## Deploy to Cloudflare
 
 1. In Workers & Pages, open `ninefoldcodexnet`. Wrangler binds `DB` to the existing `ninefoldcodex` D1 database. Use the Cloudflare account that owns both resources.
-2. Under **Settings → Domains & Routes**, select the final hostname. Under **Settings → Variables and Secrets**, add the runtime text variable `APP_ORIGIN` with that exact HTTPS origin, without a path or trailing slash. Wrangler preserves dashboard variables on deploy. Enroll passkeys on this hostname. Owner setup and passkey sign-in require no runtime authentication secrets.
+2. Verify that **Domains & Routes** lists the custom domain `ninefoldcodex.nl`. The production `APP_ORIGIN` in `wrangler.jsonc` is `https://ninefoldcodex.nl`. Use that address to enroll passkeys and sign in. Owner setup and passkey sign-in require no runtime authentication secrets.
 3. From an authenticated Wrangler terminal, apply the D1 migrations. For an existing installation, `0002_member_invitations.sql` enables invitations and keeps the existing accounts and passkeys. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
 
    ```sh
