@@ -307,7 +307,7 @@ const authRoutes = new Set([
   "/auth/backup/options", "/auth/backup/verify", "/auth/sign-out",
 ]);
 
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   const reader = request.body?.getReader();
   if (!reader) return null;
   let received = 0;

@@ -1,7 +1,7 @@
 import { invitationHours, type Session } from "./auth";
-import { modulePath, visibleModules } from "./modules";
+import { defaultAppearance, type Appearance } from "./preferences";
 
-function escape(text: string) {
+export function escape(text: string) {
   return text.replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[char] ?? char);
@@ -14,33 +14,40 @@ function navLink(path: string, label: string, currentPath: string) {
 
 export function page(
   title: string, content: string,
-  { session, path = "", passkeys = false, status = 200 }: {
-    session?: Session | null; path?: string; passkeys?: boolean; status?: number;
+  { session, path = "", passkeys = false, status = 200, appearance = defaultAppearance }: {
+    session?: Session | null; path?: string; passkeys?: boolean; status?: number; appearance?: Appearance;
   } = {},
 ) {
   const navigation = session ? `
-    <nav aria-label="Main navigation">
-      ${navLink("/", "Home", path)}
-      ${visibleModules(session.role).map((module) => navLink(modulePath(module), module.title, path)).join("")}
-      ${navLink("/account", "Account", path)}
-      ${session.role === "administrator" ? navLink("/admin", "Administration", path) : ""}
-    </nav>` : "";
+    <details class="folding-menu">
+      <summary><span class="menu-icon" aria-hidden="true"></span>Menu</summary>
+      <nav aria-label="Main navigation">
+        ${navLink("/", "Home", path)}
+        ${navLink("/dashboard", "Dashboard", path)}
+        ${navLink("/app-store", "App store", path)}
+        ${navLink("/account", "Account", path)}
+        ${session.role === "administrator" ? navLink("/admin", "Administration", path) : ""}
+        ${navLink("/settings", "Settings", path)}
+      </nav>
+    </details>` : "";
   return new Response(`<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="${appearance.theme}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escape(title)} · NineFold</title>
   <link rel="stylesheet" href="/site.css">
   ${passkeys ? '<script src="/passkeys.js" defer></script>' : ""}
+  ${session ? '<script src="/launcher.js" defer></script>' : ""}
 </head>
-<body class="${session ? "signed-in" : "signed-out"}">
+<body class="${session ? "signed-in" : "signed-out"}${path === "/" ? " home-page" : ""}"
+  data-wallpaper="${appearance.wallpaper}">
   <a class="skip" href="#main">Skip to content</a>
   <header class="shell">
     <a class="brand" href="/"> <span class="mark" aria-hidden="true"></span>NineFold</a>
     ${navigation}
   </header>
-  <main id="main">${content}</main>
+  <main id="main" tabindex="-1">${content}</main>
 </body>
 </html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
@@ -77,7 +84,7 @@ export function ownerSetup() {
     </section>`, { passkeys: true });
 }
 
-export function invitation(session: Session | null) {
+export function invitation(session: Session | null, appearance = defaultAppearance) {
   return page("Accept invitation", `
     <section class="panel auth-panel">
       <h1>Accept invitation</h1>
@@ -90,21 +97,10 @@ export function invitation(session: Session | null) {
             <p id="feedback" role="status"></p>
           </form>
           <noscript>Enable JavaScript to create your passkey.</noscript>`}
-    </section>`, { session, passkeys: !session });
+    </section>`, { session, passkeys: !session, appearance });
 }
 
-export function home(session: Session) {
-  return page("Home", `
-    <h1>Home</h1>
-    <ul class="module-list">
-      ${visibleModules(session.role).map((module) => `<li><a class="module-card" href="${modulePath(module)}">
-        <span><strong>${escape(module.title)}</strong><span>${escape(module.description)}</span></span>
-        <span aria-hidden="true">→</span>
-      </a></li>`).join("")}
-    </ul>`, { session, path: "/" });
-}
-
-export function account(session: Session, canAdd: boolean) {
+export function account(session: Session, canAdd: boolean, appearance: Appearance) {
   return page("Account", `
     <h1>Account</h1>
     <section class="panel">
@@ -118,10 +114,10 @@ export function account(session: Session, canAdd: boolean) {
     </section>
     <form method="post" action="/auth/sign-out">
       <button class="secondary" type="submit">Sign out</button>
-    </form>`, { session, path: "/account", passkeys: canAdd });
+    </form>`, { session, path: "/account", passkeys: canAdd, appearance });
 }
 
-export function administration(session: Session) {
+export function administration(session: Session, appearance: Appearance) {
   return page("Administration", `
     <h1>Administration</h1>
     <section class="panel">
@@ -143,5 +139,5 @@ export function administration(session: Session) {
       </div>
       <p id="feedback" role="status"></p>
       <noscript>Enable JavaScript to create an invitation.</noscript>
-    </section>`, { session, path: "/admin", passkeys: true });
+    </section>`, { session, path: "/admin", passkeys: true, appearance });
 }

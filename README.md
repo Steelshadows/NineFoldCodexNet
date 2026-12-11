@@ -2,6 +2,12 @@
 
 A phone-first web app platform on TypeScript, Cloudflare Workers, and D1. It includes owner setup, passkey sign-in, member invitations, and the Hello World module. See the [platform design](docs/README.md).
 
+## Use the launcher
+
+Sign in to open Home. Use **Edit home** or press and hold a tile to add apps and widgets, rearrange them, resize widgets, or remove shortcuts. Choose **Save** to keep the layout. **All apps** opens the Dashboard. The folding **Menu** also leads to the App store, Account, Settings, and Administration for administrators.
+
+Choose **System**, **Light**, or **Dark** in **Settings** and select a Home wallpaper. The app saves the layout and appearance to your account, so they follow you between devices.
+
 ## Run locally
 
 Use Node.js 22 or newer and a browser with passkey support.
@@ -23,7 +29,7 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
 
 1. In Workers & Pages, open `ninefoldcodexnet`. Wrangler binds `DB` to the existing `ninefoldcodex` D1 database. Use the Cloudflare account that owns both resources.
 2. Verify that **Domains & Routes** lists the custom domain `ninefoldcodex.nl`. The production `APP_ORIGIN` in `wrangler.jsonc` is `https://ninefoldcodex.nl`. Use that address to enroll passkeys and sign in. Owner setup and passkey sign-in require no runtime authentication secrets.
-3. From an authenticated Wrangler terminal, apply the D1 migrations. For an existing installation, `0002_member_invitations.sql` enables invitations and keeps the existing accounts and passkeys. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
+3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. For an existing installation, `0002_member_invitations.sql` enables invitations and `0003_user_preferences.sql` adds saved Home layouts and appearance. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
 
    ```sh
    npx wrangler d1 migrations apply DB --remote
