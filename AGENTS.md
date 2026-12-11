@@ -7,3 +7,5 @@ Use the [current design drafts](docs/README.md) to review the proposed platform.
 Exclude all `*.old` files from build inputs and packaged outputs.
 
 Document application and build commands when an implementation is added. Record new implementation decisions in plain text where they can be reviewed in Git.
+
+Commit and push upstream after each completed task.

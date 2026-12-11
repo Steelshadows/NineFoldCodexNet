@@ -6,6 +6,10 @@ A phone-first web app platform on TypeScript, Cloudflare Workers, and D1. It inc
 
 Sign in to open Home. Use **Edit home** or press and hold a tile to add apps and widgets, rearrange them, resize widgets, or remove shortcuts. Choose **Save** to keep the layout. **All apps** opens the Dashboard. The folding **Menu** also leads to the App store, Account, Settings, and Administration for administrators.
 
+Open **App store** to browse the apps available to your account. Choose an app to read its summary, launch it, or add or remove its Home shortcut.
+
+Administrators can grant and revoke individual apps under **Administration → Manage app access**. Use the account ID shown under **Account** to identify a member. New accounts start without app grants. Existing accounts keep their Hello World access when the migration runs.
+
 Choose **System**, **Light**, or **Dark** in **Settings** and select a Home wallpaper. The app saves the layout and appearance to your account, so they follow you between devices.
 
 ## Run locally
@@ -29,7 +33,7 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
 
 1. In Workers & Pages, open `ninefoldcodexnet`. Wrangler binds `DB` to the existing `ninefoldcodex` D1 database. Use the Cloudflare account that owns both resources.
 2. Verify that **Domains & Routes** lists the custom domain `ninefoldcodex.nl`. The production `APP_ORIGIN` in `wrangler.jsonc` is `https://ninefoldcodex.nl`. Use that address to enroll passkeys and sign in. Owner setup and passkey sign-in require no runtime authentication secrets.
-3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. For an existing installation, `0002_member_invitations.sql` enables invitations and `0003_user_preferences.sql` adds saved Home layouts and appearance. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
+3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. The App store needs `0004_account_app_access.sql`, which grants Hello World to accounts that already exist. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
 
    ```sh
    npx wrangler d1 migrations apply DB --remote

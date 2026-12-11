@@ -96,7 +96,7 @@ p { max-width: 62ch; color: var(--muted); }
 .greeting { padding-block: clamp(2.5rem, 10vw, 5rem); background: var(--soft); }
 .greeting p { color: var(--ink); font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 730; letter-spacing: -.035em; }
 label { display: block; font-weight: 600; }
-input:not([type="radio"]) {
+input:not([type="radio"]):not([type="hidden"]), select {
   width: 100%;
   min-height: 44px;
   margin: .35rem 0 1rem;
@@ -133,6 +133,17 @@ button.secondary:hover { background: var(--soft); filter: none; }
 .module-card:hover { border-color: var(--accent); }
 .module-card small { display: block; color: var(--muted); }
 .card-arrow { margin-inline-start: auto; color: var(--accent); }
+.back-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: .65rem; }
+.app-heading, .app-actions, .account-picker { display: flex; align-items: center; gap: .75rem; }
+.app-heading h1 { margin: 0; }
+.app-actions, .account-picker { flex-wrap: wrap; }
+.app-actions .secondary-link { display: inline-flex; align-items: center; min-height: 44px; }
+.account-picker select { flex: 1 1 17rem; min-width: 0; margin: 0; }
+.account-id { color: var(--ink); overflow-wrap: anywhere; }
+.app-access-list { list-style: none; padding: 0; margin: .7rem 0 0; }
+.app-access-list li { display: flex; align-items: center; justify-content: space-between; gap: .55rem; padding: .65rem 0; border-top: 1px solid var(--line); }
+.app-access-list strong, .app-access-list small { display: block; }
+.app-access-list small { color: var(--muted); }
 
 [data-wallpaper="lagoon"] {
   --wallpaper: radial-gradient(ellipse at 95% 100%, #288e7c, transparent 53%),
@@ -240,8 +251,6 @@ button.secondary:hover { background: var(--soft); filter: none; }
   font-weight: 780;
   letter-spacing: -.045em;
 }
-.icon-store { background: linear-gradient(150deg, #f8edff, #d6c6fb); color: #413067; font-size: clamp(1.45rem, 6vw, 2rem); }
-.icon-settings { background: linear-gradient(150deg, #faf5df, #f1d9a1); color: #473a26; }
 .widget {
   display: flex;
   flex-direction: column;

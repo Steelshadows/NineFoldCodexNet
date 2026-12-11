@@ -20,6 +20,10 @@ Add a backup passkey after a recent sign-in, ideally on a separate device or har
 
 D1 stores a digest of the random token, the issuer, and creation, expiry, and redemption information. The issuer sees the full link when it is created. Invitation routes use the same origin checks, no-store responses, and rate limits as the other account routes. Used, expired, and invalid links receive the same message.
 
+## App access
+
+Administrators select an account under **Administration → Manage app access** and grant or revoke each app separately. Members can share the ID on their Account page to identify the right account. D1 records who issued each grant. The Worker checks current grants on every app launch and App store request. Revocation hides the app and its Home shortcut on the next request while preserving the account's data.
+
 ## Administrative actions as usage grows
 
 | Action | Behavior |

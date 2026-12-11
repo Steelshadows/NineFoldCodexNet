@@ -1,4 +1,6 @@
 import { invitationHours, type Session } from "./auth";
+import { type AppAccessAccount } from "./app-access";
+import { type FeatureModule } from "./modules";
 import { defaultAppearance, type Appearance } from "./preferences";
 
 export function escape(text: string) {
@@ -104,6 +106,11 @@ export function account(session: Session, canAdd: boolean, appearance: Appearanc
   return page("Account", `
     <h1>Account</h1>
     <section class="panel">
+      <h2>Account ID</h2>
+      <p>Share this ID with your administrator when requesting app access.</p>
+      <code class="account-id" id="account-id">${escape(session.userId)}</code>
+    </section>
+    <section class="panel">
       <h2>Passkeys</h2>
       <p>Add a backup passkey on a second device or security key to keep access if you lose your primary device.</p>
       ${canAdd ? `<form method="post" data-passkey="backup">
@@ -123,7 +130,10 @@ export function administration(session: Session, appearance: Appearance) {
     <section class="panel">
       <h2>Access</h2>
       <p>You are signed in as an administrator.</p>
-      <a class="action" href="/account">Manage your passkeys</a>
+      <div class="app-actions">
+        <a class="action" href="/admin/app-access">Manage app access</a>
+        <a class="secondary-link" href="/account">Manage your passkeys</a>
+      </div>
     </section>
     <section class="panel">
       <h2>Member invitations</h2>
@@ -140,4 +150,48 @@ export function administration(session: Session, appearance: Appearance) {
       <p id="feedback" role="status"></p>
       <noscript>Enable JavaScript to create an invitation.</noscript>
     </section>`, { session, path: "/admin", passkeys: true, appearance });
+}
+
+export function appAccess(
+  session: Session, appearance: Appearance, accounts: AppAccessAccount[],
+  selected: AppAccessAccount, apps: readonly FeatureModule[], grants: ReadonlySet<string>, saved: boolean,
+) {
+  return page("App access", `
+    <a class="back-link" href="/admin">← Administration</a>
+    <h1>App access</h1>
+    <section class="panel">
+      <form method="get" action="/admin/app-access">
+        <label for="access-account">Account</label>
+        <div class="account-picker">
+          <select id="access-account" name="account">
+            ${accounts.map((account) => `<option value="${escape(account.id)}"${account.id === selected.id ? " selected" : ""}>
+              ${account.id === session.userId ? "Your account" : `${account.role === "administrator" ? "Administrator" : "Member"} · ${escape(account.id)}`}
+            </option>`).join("")}
+          </select>
+          <button type="submit" class="secondary">View access</button>
+        </div>
+      </form>
+      <p>${selected.role === "administrator" ? "Administrator" : "Member"}${selected.active ? "" : " · Suspended"}</p>
+      <code class="account-id">${escape(selected.id)}</code>
+    </section>
+    <section class="panel">
+      <h2>Apps</h2>
+      ${saved ? '<p class="saved-status" role="status">App access saved.</p>' : ""}
+      ${apps.length === 0 ? "<p>There are no apps for this account role.</p>" : `
+        <ul class="app-access-list">
+          ${apps.map((module) => {
+            const granted = grants.has(module.key);
+            return `<li><div><strong>${escape(module.title)}</strong><small>${granted ? "Allowed" : "Access required"}</small></div>
+              <form method="post" action="/admin/app-access">
+                <input type="hidden" name="account" value="${escape(selected.id)}">
+                <input type="hidden" name="app" value="${escape(module.key)}">
+                <button type="submit" class="secondary" name="access" value="${granted ? "revoke" : "grant"}"
+                  aria-label="${granted ? "Revoke" : "Grant"} ${escape(module.title)} access">
+                  ${granted ? "Revoke access" : "Grant access"}
+                </button>
+              </form></li>`;
+          }).join("")}
+        </ul>`}
+    </section>
+  `, { session, path: "/admin", appearance });
 }

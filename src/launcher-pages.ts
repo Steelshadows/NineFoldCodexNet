@@ -1,11 +1,14 @@
 import type { Session } from "./auth";
+import { appStorePath, modulePath, type FeatureModule } from "./modules";
 import { escape, page } from "./pages";
-import { themes, wallpapers, type Appearance, type HomeEntry, type Preferences } from "./preferences";
+import {
+  moduleEntry, moduleTileId, themes, wallpapers, type Appearance, type HomeEntry, type Preferences,
+} from "./preferences";
 
 type App = Extract<HomeEntry, { kind: "app" }>;
 
 function icon(app: App) {
-  return `<span class="app-icon icon-${app.icon}" aria-hidden="true">${escape(app.mark)}</span>`;
+  return `<span class="app-icon" aria-hidden="true">${escape(app.mark)}</span>`;
 }
 
 function tile(entry: HomeEntry, wide = false) {
@@ -83,32 +86,59 @@ export function home(session: Session, preferences: Preferences, catalog: readon
       <h3>Widgets</h3>
       <ul class="picker-list">${pickerEntries("widget", catalog)}</ul>
       <h3>Apps</h3>
-      <ul class="picker-list">${pickerEntries("app", catalog)}</ul>
+      ${catalog.some((entry) => entry.kind === "app")
+        ? `<ul class="picker-list">${pickerEntries("app", catalog)}</ul>`
+        : "<p>App shortcuts appear here when an administrator grants access.</p>"}
     </dialog>
     ${catalog.map((entry) => `<template data-tile-template="${escape(entry.id)}">${tile(entry)}</template>`).join("")}
   `, { session, path: "/", appearance: preferences });
 }
 
-export function dashboard(session: Session, appearance: Appearance, catalog: readonly HomeEntry[]) {
-  const apps = catalog.filter((entry): entry is App => entry.kind === "app" && entry.id.startsWith("module:"));
-  return page("Dashboard", `
-    <h1>Dashboard</h1>
-    <ul class="module-list" aria-label="All apps">
-      ${apps.map((app) => `<li><a class="module-card" href="${escape(app.href)}">
+function appList(modules: readonly FeatureModule[], store: boolean) {
+  if (modules.length === 0) return "<p>Ask an administrator to grant access to apps.</p>";
+  return `<ul class="module-list" aria-label="Available apps">
+    ${modules.map((module) => {
+      const app = moduleEntry(module);
+      return `<li><a class="module-card" href="${escape(store ? appStorePath(module) : app.href)}">
         ${icon(app)}<span><strong>${escape(app.title)}</strong>
-          ${app.description ? `<small>${escape(app.description)}</small>` : ""}</span>
-        <span aria-hidden="true" class="card-arrow">↗</span>
-      </a></li>`).join("")}
-    </ul>`
-    + (apps.length === 0 ? '<p>No apps are available yet.</p>' : ""),
+          ${store ? "" : `<small>${escape(app.description)}</small>`}</span>
+        <span aria-hidden="true" class="card-arrow">${store ? "›" : "↗"}</span>
+      </a></li>`;
+    }).join("")}
+  </ul>`;
+}
+
+export function dashboard(session: Session, appearance: Appearance, apps: readonly FeatureModule[]) {
+  return page("Dashboard", `<h1>Dashboard</h1>${appList(apps, false)}`,
   { session, path: "/dashboard", appearance });
 }
 
-export function appStore(session: Session, appearance: Appearance) {
-  return page("App store", `
-    <h1>App store</h1>
-    <section class="panel greeting"><p>Hello, world!</p></section>
-  `, { session, path: "/app-store", appearance });
+export function appStore(session: Session, appearance: Appearance, apps: readonly FeatureModule[]) {
+  return page("App store", `<h1>App store</h1>${appList(apps, true)}`,
+    { session, path: "/app-store", appearance });
+}
+
+export function appDetails(
+  session: Session, preferences: Preferences, module: FeatureModule, notice = "", status = 200,
+) {
+  const app = moduleEntry(module);
+  const pinned = preferences.items.some(({ id }) => id === moduleTileId(module));
+  return page(module.title, `
+    <a class="back-link" href="/app-store">← App store</a>
+    <section class="panel app-details">
+      <header class="app-heading">${icon(app)}<h1>${escape(app.title)}</h1></header>
+      <p>${escape(app.description)}</p>
+      ${notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : ""}
+      <div class="app-actions">
+        <a class="action" href="${escape(modulePath(module))}">Launch app</a>
+        <form method="post" action="${escape(appStorePath(module))}">
+          <button type="submit" class="secondary" name="shortcut" value="${pinned ? "remove" : "add"}">
+            ${pinned ? "Remove from Home" : "Add to Home"}
+          </button>
+        </form>
+      </div>
+    </section>
+  `, { session, path: "/app-store", appearance: preferences, status });
 }
 
 export function settings(session: Session, appearance: Appearance, saved: boolean) {

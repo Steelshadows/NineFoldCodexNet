@@ -1,5 +1,4 @@
-import type { Role } from "./auth";
-import { modulePath, visibleModules } from "./modules";
+import { modulePath, type FeatureModule } from "./modules";
 
 export const themes = [
   { value: "system", label: "System" },
@@ -34,9 +33,8 @@ export type HomeEntry =
     title: string;
     kind: "app";
     href: string;
-    icon: "app" | "store" | "settings";
     mark: string;
-    description?: string;
+    description: string;
   }
   | { id: string; title: string; kind: "widget"; widget: "clock" | "calendar" };
 
@@ -45,25 +43,28 @@ export const defaultAppearance: Appearance = { theme: "system", wallpaper: "lago
 const defaultTiles: readonly HomeTile[] = [
   { id: "clock", wide: true },
   { id: "module:hello-world", wide: false },
-  { id: "app-store", wide: false },
-  { id: "settings", wide: false },
 ];
 
-export function homeCatalog(role: Role): HomeEntry[] {
+export function moduleTileId(module: FeatureModule) {
+  return `module:${module.key}`;
+}
+
+export function moduleEntry(module: FeatureModule): Extract<HomeEntry, { kind: "app" }> {
+  return {
+    id: moduleTileId(module),
+    title: module.title,
+    kind: "app",
+    href: modulePath(module),
+    mark: module.title.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join(""),
+    description: module.description,
+  };
+}
+
+export function homeCatalog(apps: readonly FeatureModule[]): HomeEntry[] {
   return [
     { id: "clock", title: "Clock", kind: "widget", widget: "clock" },
     { id: "calendar", title: "Calendar", kind: "widget", widget: "calendar" },
-    ...visibleModules(role).map((module): HomeEntry => ({
-      id: `module:${module.key}`,
-      title: module.title,
-      kind: "app",
-      href: modulePath(module),
-      icon: "app",
-      mark: module.title.split(/\s+/).slice(0, 2).map((word) => word[0]).join(""),
-      description: module.description,
-    })),
-    { id: "app-store", title: "App store", kind: "app", href: "/app-store", icon: "store", mark: "+" },
-    { id: "settings", title: "Settings", kind: "app", href: "/settings", icon: "settings", mark: "⚙︎" },
+    ...apps.map(moduleEntry),
   ];
 }
 
