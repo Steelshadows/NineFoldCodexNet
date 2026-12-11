@@ -9,6 +9,10 @@ export function escape(text: string) {
   })[char] ?? char);
 }
 
+export function redirect(location: string) {
+  return new Response(null, { status: 303, headers: { Location: location } });
+}
+
 export function unreadIndicator(hasUnread = 0) {
   return hasUnread
     ? { description: ' aria-describedby="unread-notifications"', dot: '<span class="notification-dot" aria-hidden="true"></span>' }

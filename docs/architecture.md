@@ -34,6 +34,8 @@ Register feature modules in TypeScript at Worker startup. A module contributes a
 
 **Hello World** uses the same registration as future modules. It contributes the `hello-world` key, an authenticated page at `/modules/hello-world`, and the greeting “Hello, world!” It exercises navigation, sign-in redirects, and the shared layout with zero module tables.
 
+**Calendar** registers an interactive handler at `/modules/calendar`. The Worker checks the session, app grant, and form origin before dispatch. Calendar stores its private event records in D1 and applies owner checks and revision checks when saving edits. [Calendar design](calendar.md)
+
 ## Personal data and future sharing
 
 For modules that store personal records, use the account's stable ID as the owner. Derive the owner from the signed-in account on writes and constrain every read, update, and delete by owner on the server. Use the same ownership checks for administrators when they use feature modules.

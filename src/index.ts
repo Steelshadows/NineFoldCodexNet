@@ -1,11 +1,12 @@
 import { displayNameLength, getAccount, listAccounts, parseDisplayName, renameAccount } from "./accounts";
 import { canAddPasskey, configuredOrigin, getSession, handleAuth, readJson, type Env, type Session } from "./auth";
 import { accessibleModules, accountAppGrants, changeAppAccess } from "./app-access";
+import { isUuid } from "./ids";
 import { appDetails, appStore, home, settings } from "./launcher-pages";
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
 import { dashboard, notificationComposer } from "./notification-pages";
-import { isUuid, listNotifications, parseNotificationDraft, sendNotification, updateNotification } from "./notifications";
-import { account, administration, appAccess, invitation, ownerSetup, page, signIn } from "./pages";
+import { listNotifications, parseNotificationDraft, sendNotification, updateNotification } from "./notifications";
+import { account, administration, appAccess, invitation, ownerSetup, page, redirect, signIn } from "./pages";
 import {
   getAppearance, getPreferences, homeCatalog, homeHasApp, moduleTileId, parseAppearance, parseHomeLayout, removeHomeApp,
   saveAppearance, saveHomeLayout,
@@ -21,12 +22,10 @@ const pagePaths = new Set([
   "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath, adminNotificationsPath,
   ...appRoutes.keys(), ...storeRoutes.keys(),
 ]);
-const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath, ...storeRoutes.keys()]);
+const moduleForms = modules.filter((module) => "handle" in module).map(modulePath);
+const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath,
+  ...storeRoutes.keys(), ...moduleForms]);
 const invalidDisplayName = `Enter a display name between 1 and ${displayNameLength} characters on one line.`;
-
-function redirect(location: string) {
-  return new Response(null, { status: 303, headers: { Location: location } });
-}
 
 async function handleAppAccess(request: Request, db: D1Database, session: Session, appearance: Appearance) {
   if (request.method === "POST") {
@@ -194,7 +193,10 @@ async function route(request: Request, env: Env, origin: URL) {
   const details = storeRoutes.get(path);
   const module = details ?? appRoutes.get(path);
   if (module && apps.includes(module)) {
-    if (!details) return page(module.title, module.render(), { session, path, appearance: preferences });
+    if (!details) {
+      return "handle" in module ? module.handle({ request, db: env.DB, session, appearance: preferences })
+        : page(module.title, module.render(), { session, path, appearance: preferences });
+    }
     if (saving) return updateHomeShortcut(request, env.DB, session, preferences, details);
     const shortcut = url.searchParams.get("shortcut");
     const notice = shortcut === "added" ? "Added to Home." : shortcut === "removed" ? "Removed from Home." : "";

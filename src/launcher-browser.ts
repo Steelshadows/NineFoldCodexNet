@@ -34,6 +34,18 @@ if (notificationTimes.length) {
   for (const time of notificationTimes) time.textContent = sentFormat.format(new Date(time.dateTime));
 }
 
+const calendarView = document.querySelector<HTMLElement>("[data-calendar-time-zone]");
+if (calendarView) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const cookie = `ninefold-calendar-zone=${encodeURIComponent(zone)}`;
+  const isSet = () => document.cookie.split(/;\s*/).includes(cookie);
+  if (zone && zone !== calendarView.dataset.calendarTimeZone && !isSet()) {
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${cookie}; Path=/modules/calendar; Max-Age=31536000; SameSite=Lax${secure}`;
+    if (isSet()) location.reload();
+  }
+}
+
 function updateWidgets(grid: HTMLElement) {
   const date = new Date();
   for (const clock of grid.querySelectorAll<HTMLTimeElement>("[data-clock]")) {

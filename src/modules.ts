@@ -1,12 +1,20 @@
-import type { Role } from "./auth";
+import type { Role, Session } from "./auth";
+import { calendarKey, handleCalendar } from "./calendar";
+import type { Appearance } from "./preferences";
 
-export interface FeatureModule {
+export interface ModuleRequest {
+  request: Request;
+  db: D1Database;
+  session: Session;
+  appearance: Appearance;
+}
+
+export type FeatureModule = {
   key: string;
   title: string;
   description: string;
   role?: Role;
-  render: () => string;
-}
+} & ({ render: () => string } | { handle: (context: ModuleRequest) => Promise<Response> });
 
 export const modules: readonly FeatureModule[] = [
   {
@@ -14,6 +22,12 @@ export const modules: readonly FeatureModule[] = [
     title: "Hello World",
     description: "Open a simple greeting, the first app on NineFold.",
     render: () => `<section class="panel greeting"><h1>Hello, world!</h1></section>`,
+  },
+  {
+    key: calendarKey,
+    title: "Calendar",
+    description: "Plan your days with a private agenda for appointments and all-day events.",
+    handle: handleCalendar,
   },
 ];
 

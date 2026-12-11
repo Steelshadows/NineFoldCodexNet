@@ -1,3 +1,5 @@
+import { isUuid } from "./ids";
+
 export interface InboxNotification {
   id: string;
   title: string;
@@ -15,10 +17,6 @@ interface NotificationDraft {
 
 export const notificationTitleLength = 100;
 export const notificationMessageLength = 2000;
-
-export function isUuid(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
-}
 
 export function parseNotificationDraft(form: FormData): NotificationDraft | null {
   const id = form.get("notification");
