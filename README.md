@@ -4,7 +4,7 @@ A phone-first web app platform on TypeScript, Cloudflare Workers, and D1. It inc
 
 ## Use the launcher
 
-Sign in to open Home. Use **Edit home** or press and hold a tile to add apps and widgets, rearrange them, resize widgets, or remove shortcuts. Choose **Save** to keep the layout. **All apps** opens the Dashboard. The folding **Menu** also leads to the App store, Account, Settings, and Administration for administrators.
+Sign in to open Home. Use **Edit home** or press and hold a tile to add apps and widgets, rearrange them, resize widgets, or remove shortcuts. Choose **Save** to keep the layout. The **Dashboard** button opens your notifications. The folding **Menu** also leads to the App store, Account, Settings, and Administration for administrators.
 
 In **Edit home → New group**, name a group and choose its apps. Tap a group on Home to open its apps. Select a group while editing to rename it, change its contents, or ungroup it and return its shortcuts to Home.
 
@@ -12,7 +12,7 @@ Open **App store** to browse the apps available to your account. Choose an app t
 
 Administrators can grant and revoke individual apps under **Administration → Manage app access**. Use the account ID shown under **Account** to identify a member. New accounts start without app grants. Existing accounts keep their Hello World access when the migration runs.
 
-New app grants appear under **Dashboard → Notifications**. **Mark as read** keeps the message visible. **Dismiss** hides it. Unread messages put a red dot on **Menu**, **Dashboard**, and the Home **All apps** button. Administrators can use **Administration → Send notifications** to notify one account, a selection of accounts, or every existing account.
+New app grants appear under **Dashboard → Notifications**. **Mark as read** keeps the message visible. **Dismiss** hides it. Unread messages put a red dot on the **Menu** and on the **Dashboard** links in the menu and on Home. Administrators can use **Administration → Send notifications** to notify one account, a selection of accounts, or every existing account.
 
 Change your display name in **Settings → Profile**. Administrators can select a member under **Administration → Manage app access** to rename them. Use **Settings** to choose a theme and Home wallpaper. Your display name, layout, and appearance follow your account between devices.
 

@@ -126,6 +126,11 @@ function availableTiles(items: unknown, catalog: readonly HomeEntry[]) {
   return { tiles, complete: validMembers && tiles.length === items.length };
 }
 
+export async function getAppearance(db: D1Database, userId: string) {
+  return await db.prepare("SELECT theme, wallpaper FROM user_preferences WHERE user_id = ?")
+    .bind(userId).first<Appearance>() ?? defaultAppearance;
+}
+
 export async function getPreferences(db: D1Database, userId: string, catalog: readonly HomeEntry[]) {
   const row = await db.prepare(`
     SELECT theme, wallpaper, home_items, home_revision FROM user_preferences WHERE user_id = ?

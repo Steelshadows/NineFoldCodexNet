@@ -1,13 +1,13 @@
 import { displayNameLength, getAccount, listAccounts, parseDisplayName, renameAccount } from "./accounts";
 import { canAddPasskey, configuredOrigin, getSession, handleAuth, readJson, type Env, type Session } from "./auth";
 import { accessibleModules, accountAppGrants, changeAppAccess } from "./app-access";
-import { appDetails, appStore, dashboard, home, settings } from "./launcher-pages";
+import { appDetails, appStore, home, settings } from "./launcher-pages";
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
-import { notificationComposer } from "./notification-pages";
+import { dashboard, notificationComposer } from "./notification-pages";
 import { isUuid, listNotifications, parseNotificationDraft, sendNotification, updateNotification } from "./notifications";
 import { account, administration, appAccess, invitation, ownerSetup, page, signIn } from "./pages";
 import {
-  getPreferences, homeCatalog, homeHasApp, moduleTileId, parseAppearance, parseHomeLayout, removeHomeApp,
+  getAppearance, getPreferences, homeCatalog, homeHasApp, moduleTileId, parseAppearance, parseHomeLayout, removeHomeApp,
   saveAppearance, saveHomeLayout,
   type Appearance, type Preferences,
 } from "./preferences";
@@ -134,15 +134,22 @@ async function route(request: Request, env: Env, origin: URL) {
   }
   if (!session) return redirect(`/sign-in?next=${encodeURIComponent(path)}`);
 
-  if (saving && path === "/dashboard") {
-    const form = await request.formData();
-    const id = form.get("notification");
-    const action = form.get("action");
-    if (!isUuid(id) || (action !== "read" && action !== "dismiss")) {
-      return new Response("Choose a notification and an action.", { status: 400 });
+  if (path === "/dashboard") {
+    if (saving) {
+      const form = await request.formData();
+      const id = form.get("notification");
+      const action = form.get("action");
+      if (!isUuid(id) || (action !== "read" && action !== "dismiss")) {
+        return new Response("Choose a notification and an action.", { status: 400 });
+      }
+      await updateNotification(env.DB, session.userId, id, action);
+      return redirect("/dashboard#notifications");
     }
-    await updateNotification(env.DB, session.userId, id, action);
-    return redirect("/dashboard#notifications");
+    const [appearance, notifications] = await Promise.all([
+      getAppearance(env.DB, session.userId),
+      listNotifications(env.DB, session.userId),
+    ]);
+    return dashboard(session, appearance, notifications);
   }
   if (saving && path === "/settings") {
     const form = await request.formData();
@@ -173,7 +180,6 @@ async function route(request: Request, env: Env, origin: URL) {
   const preferences = await getPreferences(env.DB, session.userId, catalog);
   if (path === "/invite") return invitation(session, preferences);
   if (path === "/") return home(session, preferences, catalog);
-  if (path === "/dashboard") return dashboard(session, preferences, apps, await listNotifications(env.DB, session.userId));
   if (path === "/app-store") return appStore(session, preferences, apps);
   if (path === "/settings") return settings(session, preferences, url.searchParams.get("saved"));
   if (path === "/account") return account(session, canAddPasskey(session), preferences);

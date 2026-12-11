@@ -1,7 +1,5 @@
 import type { Session } from "./auth";
 import { appStorePath, modulePath, type FeatureModule } from "./modules";
-import { dashboardNotifications } from "./notification-pages";
-import type { InboxNotification } from "./notifications";
 import { displayNameField, escape, page, unreadIndicator } from "./pages";
 import {
   homeGroupNameLength, homeHasApp, moduleEntry, moduleTileId, themes, wallpapers,
@@ -102,7 +100,7 @@ export function home(session: Session, preferences: Preferences, catalog: readon
       <p class="empty-home" id="empty-home"${tiles ? " hidden" : ""}>Home is empty. Add apps or widgets in Edit home.</p>
       <ul class="launcher-grid" id="home-grid" aria-label="Home apps and widgets">${tiles}</ul>
       <div class="launcher-dock">
-        <a href="/dashboard" class="dock-link"${description}><span class="apps-icon" aria-hidden="true"></span>All apps${dot}</a>
+        <a href="/dashboard" class="dock-link"${description}>Dashboard${dot}</a>
       </div>
     </section>
     <dialog id="tile-picker" aria-labelledby="picker-title">
@@ -149,31 +147,19 @@ export function home(session: Session, preferences: Preferences, catalog: readon
   `, { session, path: "/", appearance: preferences });
 }
 
-function appList(modules: readonly FeatureModule[], store: boolean) {
-  if (modules.length === 0) return "<p>Ask an administrator to grant access to apps.</p>";
-  return `<ul class="module-list" aria-label="Available apps">
-    ${modules.map((module) => {
-      const app = moduleEntry(module);
-      return `<li><a class="module-card" href="${escape(store ? appStorePath(module) : app.href)}">
-        ${icon(app)}<span><strong>${escape(app.title)}</strong>
-          ${store ? "" : `<small>${escape(app.description)}</small>`}</span>
-        <span aria-hidden="true" class="card-arrow">${store ? "›" : "↗"}</span>
-      </a></li>`;
-    }).join("")}
-  </ul>`;
-}
-
-export function dashboard(
-  session: Session, appearance: Appearance, apps: readonly FeatureModule[], notifications: readonly InboxNotification[],
-) {
-  const hasUnreadNotifications = notifications.some(({ readAt }) => readAt === null) ? 1 : 0;
-  return page("Dashboard", `<h1>Dashboard</h1>${dashboardNotifications(notifications)}${appList(apps, false)}`,
-    { session: { ...session, hasUnreadNotifications }, path: "/dashboard", appearance });
-}
-
 export function appStore(session: Session, appearance: Appearance, apps: readonly FeatureModule[]) {
-  return page("App store", `<h1>App store</h1>${appList(apps, true)}`,
-    { session, path: "/app-store", appearance });
+  const cards = apps.map((module) => {
+    const app = moduleEntry(module);
+    return `<li><a class="module-card" href="${escape(appStorePath(module))}">
+      ${icon(app)}<strong>${escape(app.title)}</strong>
+      <span aria-hidden="true" class="card-arrow">›</span>
+    </a></li>`;
+  }).join("");
+  return page("App store", `
+    <h1>App store</h1>
+    ${cards ? `<ul class="module-list" aria-label="Available apps">${cards}</ul>`
+      : "<p>Ask an administrator to grant access to apps.</p>"}
+  `, { session, path: "/app-store", appearance });
 }
 
 export function appDetails(

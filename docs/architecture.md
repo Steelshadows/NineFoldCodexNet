@@ -30,7 +30,7 @@ flowchart LR
 - **Administration and invitations** builds on the account roles and administrator authorization policy. It coordinates invite issuance, redemption, and later user administration through the Accounts service.
 - Each **feature module** owns its pages, application logic, routes, and related data. It shares the platform layout and uses platform identity. Modules refer to users by stable ID and use explicit service interfaces to access another module's capabilities.
 
-Register feature modules in TypeScript at Worker startup. A module contributes a stable key, display name, summary, and entry route under `/modules/{key}`. An account needs an administrator's app grant and must satisfy any module role requirement. Apply the same policy to launch routes, App store details, Dashboard, and Home. Check SQLite migration SQL into the repository and apply it through Wrangler. Runtime plugin installation and a public API can be revisited when a feature requires them.
+Register feature modules in TypeScript at Worker startup. A module contributes a stable key, display name, summary, and entry route under `/modules/{key}`. An account needs an administrator's app grant and must satisfy any module role requirement. Apply the same policy to launch routes, the App store, and Home shortcuts. Check SQLite migration SQL into the repository and apply it through Wrangler. Runtime plugin installation and a public API can be revisited when a feature requires them.
 
 **Hello World** uses the same registration as future modules. It contributes the `hello-world` key, an authenticated page at `/modules/hello-world`, and the greeting “Hello, world!” It exercises navigation, sign-in redirects, and the shared layout with zero module tables.
 

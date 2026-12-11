@@ -147,7 +147,6 @@ button.secondary:hover { background: var(--soft); filter: none; }
 .module-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .85rem; }
 .module-card { display: flex; align-items: center; gap: .85rem; min-height: 86px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); padding: .8rem; text-decoration: none; border-radius: .9rem; }
 .module-card:hover { border-color: var(--accent); }
-.module-card small { display: block; color: var(--muted); }
 .card-arrow { margin-inline-start: auto; color: var(--accent); }
 .back-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: .65rem; }
 .app-heading, .app-actions, .account-picker { display: flex; align-items: center; gap: .75rem; }
@@ -165,7 +164,7 @@ h2 + .app-actions { margin-top: .75rem; }
 .app-access-list strong, .app-access-list small { display: block; }
 .app-access-list small { color: var(--muted); }
 
-.dashboard-notifications { margin-bottom: 1.65rem; scroll-margin-top: 5rem; }
+.dashboard-notifications { scroll-margin-top: 5rem; }
 .notification-list { list-style: none; padding: 0; margin: .75rem 0 0; }
 .notification-card { margin-bottom: .65rem; overflow-wrap: anywhere; }
 .notification-card.unread { border-inline-start: .25rem solid var(--accent); }
@@ -361,8 +360,7 @@ h2 + .app-actions { margin-top: .75rem; }
 .selected-tile .tile-picker-target, .drop-target .tile-picker-target { border-style: solid; outline: 2px solid #bcf2dc; outline-offset: 2px; }
 .dragging-tile { opacity: .62; }
 .launcher-dock { display: flex; justify-content: center; margin-top: auto; padding-top: .5rem; }
-.dock-link { position: relative; display: flex; align-items: center; gap: .6rem; padding: .55rem 1rem; min-height: 48px; border-width: 1px; border-style: solid; border-radius: 999px; font-weight: 680; text-decoration: none; }
-.apps-icon { width: 1rem; height: 1rem; background: radial-gradient(circle, currentColor 32%, transparent 36%) 0 0 / 33.333% 33.333%; }
+.dock-link { position: relative; display: flex; align-items: center; padding: .55rem 1rem; min-height: 48px; border-width: 1px; border-style: solid; border-radius: 999px; font-weight: 680; text-decoration: none; }
 
 dialog {
   width: min(calc(100% - 1.5rem), 30rem);

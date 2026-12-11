@@ -4,7 +4,7 @@ The Calendar app gives each account a private agenda with native events and impo
 
 ## What the first version does
 
-- Open Calendar from the App Store, Dashboard, or a Home shortcut after an administrator grants access. On phones, start with a day agenda and a compact date picker. On desktops, offer a month overview with the selected day beside it.
+- Open Calendar from the App Store or a Home shortcut after an administrator grants access. On phones, start with a day agenda and a compact date picker. On desktops, offer a month overview with the selected day beside it.
 - Create, edit, and remove personal events with a title, start and end, optional location, and notes. Support timed and all-day events.
 - Under **Import from Google**, let the user connect Google, pick calendars and a date range, and confirm the import. Show progress and a result with imported, updated, and skipped counts. Show the Google calendar name on imported events.
 

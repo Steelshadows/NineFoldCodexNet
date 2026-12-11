@@ -4,32 +4,34 @@ import { notificationMessageLength, notificationTitleLength, type InboxNotificat
 import { escape, page } from "./pages";
 import type { Appearance } from "./preferences";
 
-export function dashboardNotifications(notifications: readonly InboxNotification[]) {
-  if (notifications.length === 0) return "";
-  return `<section class="dashboard-notifications" id="notifications" aria-labelledby="notifications-title">
-    <h2 id="notifications-title">Notifications</h2>
-    <ul class="notification-list">
-      ${notifications.map((notice) => {
-        const unread = notice.readAt === null;
-        const sentAt = new Date(notice.sentAt * 1000).toISOString();
-        return `<li class="panel notification-card${unread ? " unread" : ""}">
-          <div class="notification-meta">
-            <span class="notification-status">${unread ? "Unread" : "Read"}</span>
-            <time datetime="${sentAt}" data-notification-time>${sentAt.slice(0, 10)}</time>
-          </div>
-          <h3 id="notification-${escape(notice.id)}">${escape(notice.title)}</h3>
-          <p class="notification-message">${escape(notice.message)}</p>
-          <form method="post" action="/dashboard" class="app-actions">
-            <input type="hidden" name="notification" value="${escape(notice.id)}">
-            ${unread ? `<button type="submit" class="secondary" name="action" value="read"
-              aria-describedby="notification-${escape(notice.id)}">Mark as read</button>` : ""}
-            <button type="submit" class="secondary" name="action" value="dismiss"
-              aria-describedby="notification-${escape(notice.id)}">Dismiss</button>
-          </form>
-        </li>`;
-      }).join("")}
-    </ul>
-  </section>`;
+export function dashboard(session: Session, appearance: Appearance, notifications: readonly InboxNotification[]) {
+  const hasUnreadNotifications = notifications.some(({ readAt }) => readAt === null) ? 1 : 0;
+  const cards = notifications.map((notice) => {
+    const unread = notice.readAt === null;
+    const sentAt = new Date(notice.sentAt * 1000).toISOString();
+    return `<li class="panel notification-card${unread ? " unread" : ""}">
+      <div class="notification-meta">
+        <span class="notification-status">${unread ? "Unread" : "Read"}</span>
+        <time datetime="${sentAt}" data-notification-time>${sentAt.slice(0, 10)}</time>
+      </div>
+      <h3 id="notification-${escape(notice.id)}">${escape(notice.title)}</h3>
+      <p class="notification-message">${escape(notice.message)}</p>
+      <form method="post" action="/dashboard" class="app-actions">
+        <input type="hidden" name="notification" value="${escape(notice.id)}">
+        ${unread ? `<button type="submit" class="secondary" name="action" value="read"
+          aria-describedby="notification-${escape(notice.id)}">Mark as read</button>` : ""}
+        <button type="submit" class="secondary" name="action" value="dismiss"
+          aria-describedby="notification-${escape(notice.id)}">Dismiss</button>
+      </form>
+    </li>`;
+  }).join("");
+  return page("Dashboard", `
+    <h1>Dashboard</h1>
+    <section class="dashboard-notifications" id="notifications" aria-labelledby="notifications-title">
+      <h2 id="notifications-title">Notifications</h2>
+      ${cards ? `<ul class="notification-list">${cards}</ul>` : '<p class="panel">No notifications.</p>'}
+    </section>
+  `, { session: { ...session, hasUnreadNotifications }, path: "/dashboard", appearance });
 }
 
 export function notificationComposer(
