@@ -19,6 +19,7 @@ Administrators share invitation links directly. Verified email addresses and aut
 - [Architecture](architecture.md) covers the Cloudflare stack, module boundaries, data ownership, and deployment.
 - [Identity and administration](identity-and-administration.md) covers sign-in, invitation redemption, roles, and administrative actions.
 - [User experience](user-experience.md) covers screens, navigation, and how the layouts adapt across devices.
+- [Calendar and Google import](calendar.md) describes the Calendar app and how the discovery plan can inform future apps.
 
 The [archived discovery plan](<Project discovery plan.docx.old>) records an earlier direction.
 

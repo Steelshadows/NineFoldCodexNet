@@ -6,6 +6,8 @@ A phone-first web app platform on TypeScript, Cloudflare Workers, and D1. It inc
 
 Sign in to open Home. Use **Edit home** or press and hold a tile to add apps and widgets, rearrange them, resize widgets, or remove shortcuts. Choose **Save** to keep the layout. **All apps** opens the Dashboard. The folding **Menu** also leads to the App store, Account, Settings, and Administration for administrators.
 
+In **Edit home → New group**, name a group and choose its apps. Tap a group on Home to open its apps. Select a group while editing to rename it, change its contents, or ungroup it and return its shortcuts to Home.
+
 Open **App store** to browse the apps available to your account. Choose an app to read its summary, launch it, or add or remove its Home shortcut.
 
 Administrators can grant and revoke individual apps under **Administration → Manage app access**. Use the account ID shown under **Account** to identify a member. New accounts start without app grants. Existing accounts keep their Hello World access when the migration runs.

@@ -96,7 +96,7 @@ p { max-width: 62ch; color: var(--muted); }
 .greeting { padding-block: clamp(2.5rem, 10vw, 5rem); background: var(--soft); }
 .greeting p { color: var(--ink); font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 730; letter-spacing: -.035em; }
 label { display: block; font-weight: 600; }
-input:not([type="radio"]):not([type="hidden"]), select {
+input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select {
   width: 100%;
   min-height: 44px;
   margin: .35rem 0 1rem;
@@ -251,6 +251,39 @@ button.secondary:hover { background: var(--soft); filter: none; }
   font-weight: 780;
   letter-spacing: -.045em;
 }
+.group-shortcut {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  font-weight: inherit;
+}
+.group-shortcut:hover { filter: none; }
+.group-icon {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: .14rem;
+  padding: .3rem;
+  background: #d3ddd8;
+}
+.group-icon span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: .26rem;
+  background: #d7ffe9;
+  font-size: .64rem;
+}
+.group-icon:empty::after {
+  grid-area: 1 / 1 / -1 / -1;
+  width: 60%;
+  height: 52%;
+  border: 2px solid #45685d;
+  border-radius: .3rem;
+  content: "";
+}
+.group-name { max-width: 100%; }
 .widget {
   display: flex;
   flex-direction: column;
@@ -293,6 +326,14 @@ dialog::backdrop { background: #09172299; }
 .picker-list { display: grid; gap: .35rem; margin: .55rem 0 1rem; }
 .picker-option { width: 100%; justify-content: space-between; text-align: start; gap: .5rem; }
 .picker-plus { font-size: .88rem; }
+.picker-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.group-app-options { margin: 0; padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; }
+.group-app-options legend { padding-inline: .35rem; font-weight: 650; }
+.group-app-option { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: .4rem; cursor: pointer; }
+.group-app-option input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.group-app-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.group-app-list .shortcut { color: var(--ink); }
+.group-app-list .shortcut:hover { background: var(--soft); }
 
 .appearance-panel { min-width: 0; }
 .appearance-panel legend { padding-inline: .4rem; font-size: 1.23rem; font-weight: 720; }

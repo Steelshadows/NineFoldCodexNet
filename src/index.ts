@@ -4,7 +4,8 @@ import { appDetails, appStore, dashboard, home, settings } from "./launcher-page
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
 import { account, administration, appAccess, invitation, ownerSetup, page, signIn } from "./pages";
 import {
-  getPreferences, homeCatalog, moduleTileId, parseAppearance, parseHomeLayout, saveAppearance, saveHomeLayout,
+  getPreferences, homeCatalog, homeHasApp, moduleTileId, parseAppearance, parseHomeLayout, removeHomeApp,
+  saveAppearance, saveHomeLayout,
   type Appearance, type Preferences,
 } from "./preferences";
 
@@ -58,12 +59,12 @@ async function updateHomeShortcut(
     return new Response("Choose how this app should appear on Home.", { status: 400 });
   }
   const id = moduleTileId(module);
-  const pinned = preferences.items.some((tile) => tile.id === id);
+  const pinned = homeHasApp(preferences.items, id);
   const shouldPin = shortcut === "add";
   if (shouldPin !== pinned) {
     const items = shouldPin
       ? [...preferences.items, { id, wide: false }]
-      : preferences.items.filter((tile) => tile.id !== id);
+      : removeHomeApp(preferences.items, id);
     if (!await saveHomeLayout(db, session.userId, items, preferences.revision)) {
       return appDetails(session, preferences, module, "Home changed on another device. Reload before trying again.", 409);
     }

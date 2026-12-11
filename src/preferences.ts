@@ -17,10 +17,20 @@ export interface Appearance {
   wallpaper: (typeof wallpapers)[number]["value"];
 }
 
-export interface HomeTile {
+export interface HomeGroup {
+  id: string;
+  kind: "group";
+  name: string;
+  apps: string[];
+}
+
+interface HomeShortcut {
   id: string;
   wide: boolean;
+  kind?: undefined;
 }
+
+export type HomeTile = HomeShortcut | HomeGroup;
 
 export interface Preferences extends Appearance {
   items: HomeTile[];
@@ -39,6 +49,8 @@ export type HomeEntry =
   | { id: string; title: string; kind: "widget"; widget: "clock" | "calendar" };
 
 export const defaultAppearance: Appearance = { theme: "system", wallpaper: "lagoon" };
+export const homeGroupNameLength = 40;
+const homeGroupId = /^group:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
 const defaultTiles: readonly HomeTile[] = [
   { id: "clock", wide: true },
@@ -68,18 +80,50 @@ export function homeCatalog(apps: readonly FeatureModule[]): HomeEntry[] {
   ];
 }
 
-function availableTiles(items: unknown, catalog: readonly HomeEntry[]): HomeTile[] {
-  if (!Array.isArray(items)) return [];
-  const unused = new Map(catalog.map((entry) => [entry.id, entry]));
+export function homeHasApp(items: readonly HomeTile[], id: string) {
+  return items.some((tile) => tile.kind === "group" ? tile.apps.includes(id) : tile.id === id);
+}
+
+export function removeHomeApp(items: readonly HomeTile[], id: string) {
+  return items.filter((tile) => tile.id !== id).map((tile) => tile.kind === "group"
+    ? { ...tile, apps: tile.apps.filter((app) => app !== id) }
+    : tile);
+}
+
+function availableTiles(items: unknown, catalog: readonly HomeEntry[]) {
   const tiles: HomeTile[] = [];
-  for (const tile of items) {
-    if (!tile || typeof tile.id !== "string" || typeof tile.wide !== "boolean") continue;
-    const entry = unused.get(tile.id);
-    if (!entry || (tile.wide && entry.kind !== "widget")) continue;
-    tiles.push({ id: entry.id, wide: tile.wide });
-    unused.delete(entry.id);
+  if (!Array.isArray(items)) return { tiles, complete: false };
+  const unused = new Map(catalog.map((entry) => [entry.id, entry]));
+  const groupIds = new Set<string>();
+  let validMembers = true;
+  for (const item of items as unknown[]) {
+    if (!item || typeof item !== "object") continue;
+    const tile = item as Record<string, unknown>;
+    const id = tile.id;
+    if (typeof id !== "string") continue;
+    if (tile.kind === "group") {
+      const name = typeof tile.name === "string" ? tile.name.trim() : "";
+      if (!homeGroupId.test(id) || groupIds.has(id) || !name ||
+          name.length > homeGroupNameLength || !Array.isArray(tile.apps)) continue;
+      const apps: string[] = [];
+      for (const app of tile.apps as unknown[]) {
+        if (typeof app !== "string" || unused.get(app)?.kind !== "app") continue;
+        apps.push(app);
+        unused.delete(app);
+      }
+      if (apps.length !== tile.apps.length) validMembers = false;
+      tiles.push({ id, kind: "group", name, apps });
+      groupIds.add(id);
+      continue;
+    }
+
+    const entry = unused.get(id);
+    if (tile.kind !== undefined || !entry || typeof tile.wide !== "boolean" ||
+        (tile.wide && entry.kind !== "widget")) continue;
+    tiles.push({ id, wide: tile.wide });
+    unused.delete(id);
   }
-  return tiles;
+  return { tiles, complete: validMembers && tiles.length === items.length };
 }
 
 export async function getPreferences(db: D1Database, userId: string, catalog: readonly HomeEntry[]) {
@@ -89,7 +133,7 @@ export async function getPreferences(db: D1Database, userId: string, catalog: re
   const preferences: Preferences = {
     theme: row?.theme ?? defaultAppearance.theme,
     wallpaper: row?.wallpaper ?? defaultAppearance.wallpaper,
-    items: availableTiles(row?.home_items == null ? defaultTiles : JSON.parse(row.home_items), catalog),
+    items: availableTiles(row?.home_items == null ? defaultTiles : JSON.parse(row.home_items), catalog).tiles,
     revision: row?.home_revision ?? 0,
   };
   return preferences;
@@ -110,11 +154,10 @@ export async function saveAppearance(db: D1Database, userId: string, appearance:
 
 export function parseHomeLayout(data: Record<string, unknown>, catalog: readonly HomeEntry[]) {
   const { items, revision } = data;
-  if (!Array.isArray(items) || items.length > catalog.length ||
-      typeof revision !== "number" || !Number.isSafeInteger(revision) ||
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) ||
       revision < 0 || revision >= Number.MAX_SAFE_INTEGER) return null;
-  const tiles = availableTiles(items, catalog);
-  return tiles.length === items.length ? { items: tiles, revision } : null;
+  const { tiles, complete } = availableTiles(items, catalog);
+  return complete ? { items: tiles, revision } : null;
 }
 
 export async function saveHomeLayout(

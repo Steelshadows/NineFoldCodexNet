@@ -23,6 +23,7 @@ The same links, forms, and permissions work across screen sizes. A folding heade
 - **Invite someone.** In Administration, choose **Create invitation**, then **Copy link** and share it privately with the recipient.
 - **Manage a member later.** A future Users page shows account status and role. Confirm suspension and role changes with the affected account visible.
 - **Edit Home.** Add feature apps, a clock, or a calendar. The folding menu provides navigation to platform pages. Drag tiles or move them using the buttons, resize widgets, and save the layout. The account stores the layout, theme, and wallpaper for use on other devices.
+- **Group apps.** In Edit home, choose **New group**, enter a name, and choose apps. Tap the group to launch its apps. Edit the group to move apps in or out, or ungroup it to return its shortcuts to Home.
 - **Find a module.** Use All apps on Home or Dashboard in the menu. Direct module links route signed-out visitors through sign-in and return authorized users to their intended page.
 - **Manage app access.** Open Administration → Manage app access and choose an account. Match the ID in the list to the member's Account page, then grant or revoke a specific app. Access changes take effect on the member's next request.
 

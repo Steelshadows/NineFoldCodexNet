@@ -1,3 +1,5 @@
+import { configureHomeGroups, groupApps } from "./home-groups-browser";
+
 const menu = document.querySelector<HTMLDetailsElement>(".folding-menu");
 
 if (menu) {
@@ -62,6 +64,17 @@ function configureHome(launcher: HTMLElement) {
   let held: { timer: number; x: number; y: number } | null = null;
   let drag: { tile: HTMLElement; id: number; x: number; y: number; target: HTMLElement | null } | null = null;
 
+  function cloneTile(id: string) {
+    const template = templates.get(id);
+    return template ? template.content.firstElementChild!.cloneNode(true) as HTMLElement : null;
+  }
+
+  const groups = configureHomeGroups(grid, cloneTile, (group) => {
+    selected = group;
+    refresh();
+    group.querySelector<HTMLButtonElement>(".tile-picker-target")?.focus();
+  });
+
   function tileAt(target: EventTarget | null) {
     return target instanceof Element ? target.closest<HTMLElement>("[data-tile-id]") : null;
   }
@@ -87,6 +100,9 @@ function configureHome(launcher: HTMLElement) {
       const resize = actions.querySelector<HTMLButtonElement>('[data-tile-action="resize"]')!;
       resize.hidden = current.dataset.kind !== "widget";
       resize.textContent = current.dataset.wide === "true" ? "Make compact" : "Make wide";
+      const group = current.dataset.kind === "group";
+      actions.querySelector<HTMLButtonElement>('[data-tile-action="group"]')!.hidden = !group;
+      actions.querySelector<HTMLButtonElement>('[data-tile-action="remove"]')!.textContent = group ? "Ungroup" : "Remove";
     }
   }
 
@@ -107,6 +123,7 @@ function configureHome(launcher: HTMLElement) {
   }
 
   edit.addEventListener("click", () => beginEdit());
+  launcher.querySelector("#new-home-group")!.addEventListener("click", () => groups.edit(null));
   launcher.querySelector("#cancel-home")!.addEventListener("click", () => {
     grid.replaceChildren(...snapshot.map((node) => node.cloneNode(true)));
     updateWidgets(grid);
@@ -115,7 +132,8 @@ function configureHome(launcher: HTMLElement) {
   });
 
   add.addEventListener("click", () => {
-    const present = new Set(Array.from(grid.children, (node) => (node as HTMLElement).dataset.tileId));
+    const present = new Set(Array.from(grid.querySelectorAll<HTMLElement>("[data-tile-id]")).flatMap((tile) =>
+      tile.dataset.kind === "group" ? groupApps(tile) : [tile.dataset.tileId]));
     for (const option of picker.querySelectorAll<HTMLButtonElement>("[data-add-tile]")) {
       const added = present.has(option.dataset.addTile);
       option.disabled = added;
@@ -127,9 +145,8 @@ function configureHome(launcher: HTMLElement) {
   picker.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-add-tile]") : null;
     if (!button || button.disabled) return;
-    const template = templates.get(button.dataset.addTile);
-    if (!template) return;
-    const tile = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    const tile = cloneTile(button.dataset.addTile ?? "");
+    if (!tile) return;
     grid.appendChild(tile);
     selected = tile;
     picker.close();
@@ -155,8 +172,12 @@ function configureHome(launcher: HTMLElement) {
       case "resize":
         selected.dataset.wide = String(selected.dataset.wide !== "true");
         break;
+      case "group":
+        groups.edit(selected);
+        break;
       case "remove":
-        selected.remove();
+        if (selected.dataset.kind === "group") groups.ungroup(selected);
+        else selected.remove();
         selected = null;
         add.focus();
         break;
@@ -166,9 +187,12 @@ function configureHome(launcher: HTMLElement) {
   });
 
   grid.addEventListener("click", (event) => {
-    if (!editing) return;
     const tile = tileAt(event.target);
     if (!tile) return;
+    if (!editing) {
+      if (tile.dataset.kind === "group") groups.open(tile);
+      return;
+    }
     event.preventDefault();
     selected = tile;
     refresh();
@@ -259,10 +283,11 @@ function configureHome(launcher: HTMLElement) {
     grid.inert = true;
     status.textContent = "Saving Home…";
     try {
-      const items = Array.from(grid.querySelectorAll<HTMLElement>("[data-tile-id]"), (tile) => ({
-        id: tile.dataset.tileId,
-        wide: tile.dataset.wide === "true",
-      }));
+      const items = Array.from(grid.querySelectorAll<HTMLElement>("[data-tile-id]"), (tile) => (
+        tile.dataset.kind === "group"
+          ? { id: tile.dataset.tileId, kind: "group", name: tile.dataset.title, apps: groupApps(tile) }
+          : { id: tile.dataset.tileId, wide: tile.dataset.wide === "true" }
+      ));
       const response = await fetch("/preferences/home", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
