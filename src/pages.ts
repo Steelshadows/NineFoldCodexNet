@@ -1,5 +1,5 @@
+import { accountName, displayNameLength, type Account } from "./accounts";
 import { invitationHours, type Session } from "./auth";
-import { type AppAccessAccount } from "./app-access";
 import { type FeatureModule } from "./modules";
 import { defaultAppearance, type Appearance } from "./preferences";
 
@@ -9,9 +9,16 @@ export function escape(text: string) {
   })[char] ?? char);
 }
 
-function navLink(path: string, label: string, currentPath: string) {
+export function unreadIndicator(hasUnread = 0) {
+  return hasUnread
+    ? { description: ' aria-describedby="unread-notifications"', dot: '<span class="notification-dot" aria-hidden="true"></span>' }
+    : { description: "", dot: "" };
+}
+
+function navLink(path: string, label: string, currentPath: string, hasUnread = 0) {
   const current = path === currentPath ? ' aria-current="page"' : "";
-  return `<a href="${path}"${current}>${escape(label)}</a>`;
+  const { description, dot } = unreadIndicator(hasUnread);
+  return `<a href="${path}"${current}${description}>${escape(label)}${dot}</a>`;
 }
 
 export function page(
@@ -20,12 +27,14 @@ export function page(
     session?: Session | null; path?: string; passkeys?: boolean; status?: number; appearance?: Appearance;
   } = {},
 ) {
+  const { description, dot } = unreadIndicator(session?.hasUnreadNotifications);
   const navigation = session ? `
+    ${dot ? '<span id="unread-notifications" class="visually-hidden">Unread notifications</span>' : ""}
     <details class="folding-menu">
-      <summary><span class="menu-icon" aria-hidden="true"></span>Menu</summary>
+      <summary${description}><span class="menu-icon" aria-hidden="true"></span>Menu${dot}</summary>
       <nav aria-label="Main navigation">
         ${navLink("/", "Home", path)}
-        ${navLink("/dashboard", "Dashboard", path)}
+        ${navLink("/dashboard", "Dashboard", path, session.hasUnreadNotifications)}
         ${navLink("/app-store", "App store", path)}
         ${navLink("/account", "Account", path)}
         ${session.role === "administrator" ? navLink("/admin", "Administration", path) : ""}
@@ -106,6 +115,11 @@ export function account(session: Session, canAdd: boolean, appearance: Appearanc
   return page("Account", `
     <h1>Account</h1>
     <section class="panel">
+      <h2>Display name</h2>
+      <p class="display-name">${escape(accountName(session))}</p>
+      <a href="/settings#profile-settings">Change display name</a>
+    </section>
+    <section class="panel">
       <h2>Account ID</h2>
       <p>Share this ID with your administrator when requesting app access.</p>
       <code class="account-id" id="account-id">${escape(session.userId)}</code>
@@ -128,10 +142,10 @@ export function administration(session: Session, appearance: Appearance) {
   return page("Administration", `
     <h1>Administration</h1>
     <section class="panel">
-      <h2>Access</h2>
-      <p>You are signed in as an administrator.</p>
+      <h2>Members and apps</h2>
       <div class="app-actions">
         <a class="action" href="/admin/app-access">Manage app access</a>
+        <a class="secondary-link" href="/admin/notifications">Send notifications</a>
         <a class="secondary-link" href="/account">Manage your passkeys</a>
       </div>
     </section>
@@ -152,9 +166,16 @@ export function administration(session: Session, appearance: Appearance) {
     </section>`, { session, path: "/admin", passkeys: true, appearance });
 }
 
+export function displayNameField(profile: Pick<Account, "displayName" | "role">, autocomplete: "nickname" | "off") {
+  return `<label for="display-name">Display name</label>
+    <input id="display-name" name="display-name" type="text" maxlength="${displayNameLength}"
+      value="${escape(profile.displayName ?? "")}" placeholder="${escape(accountName(profile))}"
+      autocomplete="${autocomplete}" required>`;
+}
+
 export function appAccess(
-  session: Session, appearance: Appearance, accounts: AppAccessAccount[],
-  selected: AppAccessAccount, apps: readonly FeatureModule[], grants: ReadonlySet<string>, saved: boolean,
+  session: Session, appearance: Appearance, accounts: Account[],
+  selected: Account, apps: readonly FeatureModule[], grants: ReadonlySet<string>, saved: string | null,
 ) {
   return page("App access", `
     <a class="back-link" href="/admin">← Administration</a>
@@ -165,7 +186,7 @@ export function appAccess(
         <div class="account-picker">
           <select id="access-account" name="account">
             ${accounts.map((account) => `<option value="${escape(account.id)}"${account.id === selected.id ? " selected" : ""}>
-              ${account.id === session.userId ? "Your account" : `${account.role === "administrator" ? "Administrator" : "Member"} · ${escape(account.id)}`}
+              ${escape(accountName(account))}${account.id === session.userId ? " (you)" : ""} · ${escape(account.id)}
             </option>`).join("")}
           </select>
           <button type="submit" class="secondary">View access</button>
@@ -174,9 +195,19 @@ export function appAccess(
       <p>${selected.role === "administrator" ? "Administrator" : "Member"}${selected.active ? "" : " · Suspended"}</p>
       <code class="account-id">${escape(selected.id)}</code>
     </section>
+    ${selected.role === "member" ? `<section class="panel">
+      <h2>Rename member</h2>
+      ${saved === "name" ? '<p class="saved-status" role="status">Display name saved.</p>' : ""}
+      <form class="display-name-form" method="post" action="/admin/app-access">
+        <input type="hidden" name="account" value="${escape(selected.id)}">
+        <input type="hidden" name="access" value="rename">
+        ${displayNameField(selected, "off")}
+        <button type="submit">Save display name</button>
+      </form>
+    </section>` : ""}
     <section class="panel">
       <h2>Apps</h2>
-      ${saved ? '<p class="saved-status" role="status">App access saved.</p>' : ""}
+      ${saved === "1" ? '<p class="saved-status" role="status">App access saved.</p>' : ""}
       ${apps.length === 0 ? "<p>There are no apps for this account role.</p>" : `
         <ul class="app-access-list">
           ${apps.map((module) => {

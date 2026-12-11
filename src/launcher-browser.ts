@@ -28,6 +28,12 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", month: 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long" });
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 
+const notificationTimes = document.querySelectorAll<HTMLTimeElement>("[data-notification-time]");
+if (notificationTimes.length) {
+  const sentFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+  for (const time of notificationTimes) time.textContent = sentFormat.format(new Date(time.dateTime));
+}
+
 function updateWidgets(grid: HTMLElement) {
   const date = new Date();
   for (const clock of grid.querySelectorAll<HTMLTimeElement>("[data-clock]")) {

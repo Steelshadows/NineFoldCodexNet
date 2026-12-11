@@ -1,11 +1,5 @@
-import type { Role, Session } from "./auth";
-import { modulesForRole } from "./modules";
-
-export interface AppAccessAccount {
-  id: string;
-  role: Role;
-  active: number;
-}
+import type { Session } from "./auth";
+import { modulesForRole, type FeatureModule } from "./modules";
 
 export async function accountAppGrants(db: D1Database, userId: string) {
   const grants = await db.prepare("SELECT app_key FROM account_app_access WHERE account_id = ?")
@@ -18,28 +12,29 @@ export async function accessibleModules(db: D1Database, session: Session) {
   return modulesForRole(session.role).filter((module) => grants.has(module.key));
 }
 
-export async function listAppAccessAccounts(db: D1Database, administratorId: string) {
-  const accounts = await db.prepare(`
-    SELECT id, role, active FROM users ORDER BY (id = ?) DESC, role, id
-  `).bind(administratorId).all<AppAccessAccount>();
-  return accounts.results;
-}
-
-export async function getAppAccessAccount(db: D1Database, id: string) {
-  return db.prepare("SELECT id, role, active FROM users WHERE id = ?").bind(id).first<AppAccessAccount>();
-}
-
 export async function changeAppAccess(
-  db: D1Database, userId: string, appKey: string, grant: boolean, grantedBy: string,
+  db: D1Database, userId: string, app: FeatureModule, grant: boolean, grantedBy: string,
 ) {
   if (grant) {
-    await db.prepare(`
-      INSERT INTO account_app_access (account_id, app_key, granted_by, granted_at)
-      VALUES (?, ?, ?, unixepoch())
-      ON CONFLICT(account_id, app_key) DO NOTHING
-    `).bind(userId, appKey, grantedBy).run();
+    const notificationId = crypto.randomUUID();
+    await db.batch([
+      db.prepare(`
+        INSERT INTO notifications (id, title, message, sent_at, sent_by)
+        SELECT ?, 'App access granted', ?, unixepoch(), ?
+        WHERE NOT EXISTS (SELECT 1 FROM account_app_access WHERE account_id = ? AND app_key = ?)
+      `).bind(notificationId, `An administrator granted you access to ${app.title}.`, grantedBy, userId, app.key),
+      db.prepare(`
+        INSERT INTO notification_recipients (account_id, notification_id)
+        SELECT ?, id FROM notifications WHERE id = ?
+      `).bind(userId, notificationId),
+      db.prepare(`
+        INSERT INTO account_app_access (account_id, app_key, granted_by, granted_at)
+        VALUES (?, ?, ?, unixepoch())
+        ON CONFLICT(account_id, app_key) DO NOTHING
+      `).bind(userId, app.key, grantedBy),
+    ]);
     return;
   }
   await db.prepare("DELETE FROM account_app_access WHERE account_id = ? AND app_key = ?")
-    .bind(userId, appKey).run();
+    .bind(userId, app.key).run();
 }

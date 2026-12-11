@@ -1,7 +1,10 @@
+import { displayNameLength, getAccount, listAccounts, parseDisplayName, renameAccount } from "./accounts";
 import { canAddPasskey, configuredOrigin, getSession, handleAuth, readJson, type Env, type Session } from "./auth";
-import { accessibleModules, accountAppGrants, changeAppAccess, getAppAccessAccount, listAppAccessAccounts } from "./app-access";
+import { accessibleModules, accountAppGrants, changeAppAccess } from "./app-access";
 import { appDetails, appStore, dashboard, home, settings } from "./launcher-pages";
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
+import { notificationComposer } from "./notification-pages";
+import { isUuid, listNotifications, parseNotificationDraft, sendNotification, updateNotification } from "./notifications";
 import { account, administration, appAccess, invitation, ownerSetup, page, signIn } from "./pages";
 import {
   getPreferences, homeCatalog, homeHasApp, moduleTileId, parseAppearance, parseHomeLayout, removeHomeApp,
@@ -12,12 +15,14 @@ import {
 const appRoutes = new Map(modules.map((module) => [modulePath(module), module]));
 const storeRoutes = new Map(modules.map((module) => [appStorePath(module), module]));
 const appAccessPath = "/admin/app-access";
+const adminNotificationsPath = "/admin/notifications";
 const layoutPath = "/preferences/home";
 const pagePaths = new Set([
-  "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath,
+  "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath, adminNotificationsPath,
   ...appRoutes.keys(), ...storeRoutes.keys(),
 ]);
-const formPaths = new Set(["/settings", layoutPath, appAccessPath, ...storeRoutes.keys()]);
+const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath, ...storeRoutes.keys()]);
+const invalidDisplayName = `Enter a display name between 1 and ${displayNameLength} characters on one line.`;
 
 function redirect(location: string) {
   return new Response(null, { status: 303, headers: { Location: location } });
@@ -27,28 +32,55 @@ async function handleAppAccess(request: Request, db: D1Database, session: Sessio
   if (request.method === "POST") {
     const form = await request.formData();
     const accountId = form.get("account");
-    const appKey = form.get("app");
     const action = form.get("access");
-    if (typeof accountId !== "string" || (action !== "grant" && action !== "revoke")) {
+    if (typeof accountId !== "string" || (action !== "grant" && action !== "revoke" && action !== "rename")) {
       return new Response("Choose an account and an access action.", { status: 400 });
     }
-    const selected = await getAppAccessAccount(db, accountId);
+    const accountPath = `${appAccessPath}?account=${encodeURIComponent(accountId)}`;
+    if (action === "rename") {
+      const name = parseDisplayName(form.get("display-name"));
+      if (!name) return new Response(invalidDisplayName, { status: 400 });
+      if (!await renameAccount(db, accountId, "member", name)) {
+        return new Response("Member account not found.", { status: 404 });
+      }
+      return redirect(`${accountPath}&saved=name`);
+    }
+
+    const selected = await getAccount(db, accountId);
     if (!selected) return new Response("Account not found.", { status: 404 });
+    const appKey = form.get("app");
     const module = modulesForRole(selected.role).find((candidate) => candidate.key === appKey);
     if (!module) return new Response("This app is unavailable for the selected account.", { status: 400 });
-    await changeAppAccess(db, selected.id, module.key, action === "grant", session.userId);
-    return redirect(`${appAccessPath}?account=${encodeURIComponent(selected.id)}&saved=1`);
+    await changeAppAccess(db, selected.id, module, action === "grant", session.userId);
+    return redirect(`${accountPath}&saved=1`);
   }
 
   const query = new URL(request.url).searchParams;
-  const accounts = await listAppAccessAccounts(db, session.userId);
+  const accounts = await listAccounts(db, session.userId);
   const accountId = query.get("account") ?? session.userId;
   const selected = accounts.find(({ id }) => id === accountId);
   if (!selected) {
     return page("Account not found", "<h1>Account not found</h1>", { session, appearance, status: 404 });
   }
   const grants = await accountAppGrants(db, selected.id);
-  return appAccess(session, appearance, accounts, selected, modulesForRole(selected.role), grants, query.get("saved") === "1");
+  return appAccess(session, appearance, accounts, selected, modulesForRole(selected.role), grants, query.get("saved"));
+}
+
+async function handleAdminNotifications(request: Request, db: D1Database, session: Session, appearance: Appearance) {
+  if (request.method === "POST") {
+    const form = await request.formData();
+    const draft = parseNotificationDraft(form);
+    const result = draft && await sendNotification(db, session.userId, draft);
+    if (result === "sent" || result === "already-sent") {
+      return redirect(`${adminNotificationsPath}?result=${result}`);
+    }
+    const notice = result === "accounts-changed" ? "An account is no longer available. Review your recipients."
+      : "Choose recipients and enter a title and message within the field limits.";
+    return notificationComposer(session, appearance, await listAccounts(db, session.userId), notice, form);
+  }
+  const result = new URL(request.url).searchParams.get("result");
+  const notice = result === "sent" ? "Notification sent." : result === "already-sent" ? "This notification was already sent." : "";
+  return notificationComposer(session, appearance, await listAccounts(db, session.userId), notice);
 }
 
 async function updateHomeShortcut(
@@ -102,6 +134,32 @@ async function route(request: Request, env: Env, origin: URL) {
   }
   if (!session) return redirect(`/sign-in?next=${encodeURIComponent(path)}`);
 
+  if (saving && path === "/dashboard") {
+    const form = await request.formData();
+    const id = form.get("notification");
+    const action = form.get("action");
+    if (!isUuid(id) || (action !== "read" && action !== "dismiss")) {
+      return new Response("Choose a notification and an action.", { status: 400 });
+    }
+    await updateNotification(env.DB, session.userId, id, action);
+    return redirect("/dashboard#notifications");
+  }
+  if (saving && path === "/settings") {
+    const form = await request.formData();
+    if (form.has("display-name")) {
+      const name = parseDisplayName(form.get("display-name"));
+      if (!name) return new Response(invalidDisplayName, { status: 400 });
+      if (!await renameAccount(env.DB, session.userId, session.role, name)) {
+        return new Response("Account unavailable.", { status: 403 });
+      }
+      return redirect("/settings?saved=name");
+    }
+    const appearance = parseAppearance(form);
+    if (!appearance) return new Response("Choose a valid theme and wallpaper.", { status: 400 });
+    await saveAppearance(env.DB, session.userId, appearance);
+    return redirect("/settings?saved=1");
+  }
+
   const apps = await accessibleModules(env.DB, session);
   const catalog = homeCatalog(apps);
   if (saving && path === layoutPath) {
@@ -112,23 +170,19 @@ async function route(request: Request, env: Env, origin: URL) {
     return saved ? Response.json({ revision: layout.revision + 1 })
       : Response.json({ error: "Home changed on another device. Reload before editing again." }, { status: 409 });
   }
-  if (saving && path === "/settings") {
-    const appearance = parseAppearance(await request.formData());
-    if (!appearance) return new Response("Choose a valid theme and wallpaper.", { status: 400 });
-    await saveAppearance(env.DB, session.userId, appearance);
-    return redirect("/settings?saved=1");
-  }
-
   const preferences = await getPreferences(env.DB, session.userId, catalog);
   if (path === "/invite") return invitation(session, preferences);
   if (path === "/") return home(session, preferences, catalog);
-  if (path === "/dashboard") return dashboard(session, preferences, apps);
+  if (path === "/dashboard") return dashboard(session, preferences, apps, await listNotifications(env.DB, session.userId));
   if (path === "/app-store") return appStore(session, preferences, apps);
-  if (path === "/settings") return settings(session, preferences, url.searchParams.get("saved") === "1");
+  if (path === "/settings") return settings(session, preferences, url.searchParams.get("saved"));
   if (path === "/account") return account(session, canAddPasskey(session), preferences);
   if (path === "/admin" && session.role === "administrator") return administration(session, preferences);
   if (path === appAccessPath && session.role === "administrator") {
     return handleAppAccess(request, env.DB, session, preferences);
+  }
+  if (path === adminNotificationsPath && session.role === "administrator") {
+    return handleAdminNotifications(request, env.DB, session, preferences);
   }
 
   const details = storeRoutes.get(path);

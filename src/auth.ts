@@ -20,6 +20,8 @@ export interface Session {
   userId: string;
   role: Role;
   createdAt: number;
+  displayName: string | null;
+  hasUnreadNotifications: number;
 }
 
 type EnrollmentKind = "setup" | "invite";
@@ -117,7 +119,9 @@ export async function getSession(request: Request, db: D1Database, origin: URL) 
   const value = readCookie(request, "ninefold-session", origin);
   if (!value) return null;
   return db.prepare(`
-    SELECT users.id AS userId, users.role, sessions.created_at AS createdAt
+    SELECT users.id AS userId, users.role, sessions.created_at AS createdAt, users.display_name AS displayName,
+      EXISTS (SELECT 1 FROM notification_recipients
+        WHERE account_id = users.id AND read_at IS NULL AND dismissed_at IS NULL) AS hasUnreadNotifications
     FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.active = 1
   `).bind(await hash(value), now()).first<Session>();

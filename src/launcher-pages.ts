@@ -1,6 +1,8 @@
 import type { Session } from "./auth";
 import { appStorePath, modulePath, type FeatureModule } from "./modules";
-import { escape, page } from "./pages";
+import { dashboardNotifications } from "./notification-pages";
+import type { InboxNotification } from "./notifications";
+import { displayNameField, escape, page, unreadIndicator } from "./pages";
 import {
   homeGroupNameLength, homeHasApp, moduleEntry, moduleTileId, themes, wallpapers,
   type Appearance, type HomeEntry, type HomeGroup, type Preferences,
@@ -61,6 +63,7 @@ function pickerEntries(kind: HomeEntry["kind"], catalog: readonly HomeEntry[]) {
 }
 
 export function home(session: Session, preferences: Preferences, catalog: readonly HomeEntry[]) {
+  const { description, dot } = unreadIndicator(session.hasUnreadNotifications);
   const byId = new Map(catalog.map((entry) => [entry.id, entry]));
   const tiles = preferences.items.flatMap((item) => {
     if (item.kind === "group") return [groupTile(item, byId)];
@@ -99,7 +102,7 @@ export function home(session: Session, preferences: Preferences, catalog: readon
       <p class="empty-home" id="empty-home"${tiles ? " hidden" : ""}>Home is empty. Add apps or widgets in Edit home.</p>
       <ul class="launcher-grid" id="home-grid" aria-label="Home apps and widgets">${tiles}</ul>
       <div class="launcher-dock">
-        <a href="/dashboard" class="dock-link"><span class="apps-icon" aria-hidden="true"></span>All apps</a>
+        <a href="/dashboard" class="dock-link"${description}><span class="apps-icon" aria-hidden="true"></span>All apps${dot}</a>
       </div>
     </section>
     <dialog id="tile-picker" aria-labelledby="picker-title">
@@ -160,9 +163,12 @@ function appList(modules: readonly FeatureModule[], store: boolean) {
   </ul>`;
 }
 
-export function dashboard(session: Session, appearance: Appearance, apps: readonly FeatureModule[]) {
-  return page("Dashboard", `<h1>Dashboard</h1>${appList(apps, false)}`,
-  { session, path: "/dashboard", appearance });
+export function dashboard(
+  session: Session, appearance: Appearance, apps: readonly FeatureModule[], notifications: readonly InboxNotification[],
+) {
+  const hasUnreadNotifications = notifications.some(({ readAt }) => readAt === null) ? 1 : 0;
+  return page("Dashboard", `<h1>Dashboard</h1>${dashboardNotifications(notifications)}${appList(apps, false)}`,
+    { session: { ...session, hasUnreadNotifications }, path: "/dashboard", appearance });
 }
 
 export function appStore(session: Session, appearance: Appearance, apps: readonly FeatureModule[]) {
@@ -193,10 +199,18 @@ export function appDetails(
   `, { session, path: "/app-store", appearance: preferences, status });
 }
 
-export function settings(session: Session, appearance: Appearance, saved: boolean) {
+export function settings(session: Session, appearance: Appearance, saved: string | null) {
   return page("Settings", `
     <h1>Settings</h1>
-    ${saved ? '<p class="saved-status" role="status">Appearance saved.</p>' : ""}
+    <section class="panel" id="profile-settings">
+      <h2>Profile</h2>
+      ${saved === "name" ? '<p class="saved-status" role="status">Display name saved.</p>' : ""}
+      <form class="display-name-form" method="post" action="/settings">
+        ${displayNameField(session, "nickname")}
+        <button type="submit">Save display name</button>
+      </form>
+    </section>
+    ${saved === "1" ? '<p class="saved-status" role="status">Appearance saved.</p>' : ""}
     <form method="post" action="/settings" id="appearance-settings">
       <fieldset class="panel appearance-panel">
         <legend>Theme</legend>

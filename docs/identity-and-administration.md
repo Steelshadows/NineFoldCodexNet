@@ -24,6 +24,18 @@ D1 stores a digest of the random token, the issuer, and creation, expiry, and re
 
 Administrators select an account under **Administration → Manage app access** and grant or revoke each app separately. Members can share the ID on their Account page to identify the right account. D1 records who issued each grant. The Worker checks current grants on every app launch and App store request. Revocation hides the app and its Home shortcut on the next request while preserving the account's data.
 
+Issuing a new grant creates a Dashboard notification for that account in the same D1 batch. Repeated grants for already allowed apps produce one notification for the original grant. Notification delivery begins with grants made after migration.
+
+## Display names
+
+Members and administrators edit their display name in **Settings → Profile**. An administrator can also edit a member's name under **Administration → Manage app access**. The account ID continues to identify the account in passkeys, app grants, and notifications. Accounts without a display name show their role as the default label.
+
+## Notifications
+
+Administrators can send a title and message from **Administration → Send notifications**. They can select one account, multiple accounts, or all accounts that exist when the message is sent. D1 stores the message and its recipient records in one transaction. Retrying a submitted form preserves the original delivery.
+
+Recipients see their messages on the Dashboard. **Mark as read** clears the unread state and keeps the message visible. **Dismiss** hides it. The Worker limits both the inbox and these actions to the signed-in recipient. Shared messages have independent read and dismissed timestamps for each account.
+
 ## Administrative actions as usage grows
 
 | Action | Behavior |
@@ -37,6 +49,7 @@ When role and account management ship, require user-verified passkeys for admini
 
 ## Records and consistency
 
-- **Account.** Stable user ID, active status, role, and related passkey and session records.
+- **Account.** Stable user ID, display name, active status, role, and related passkey and session records.
 - **Invitation.** Token digest, issuing administrator ID, creation and expiry timestamps, and redeemed member ID and timestamp. The account insert is conditional on the invitation still being available. The passkey's foreign key makes a concurrent duplicate fail without leaving a partial account.
+- **Notification.** Sender, title, message, and sent timestamp, with a related record for each recipient's read and dismiss state.
 - **Future audit event.** UTC timestamp, actor ID, action, target ID, and outcome. Limit audit access to administrators and keep credentials, raw tokens, and session IDs out of events.

@@ -10,6 +10,7 @@
   --button-text: light-dark(#fff, #12342a);
   --soft: light-dark(#e1f1ec, #263d3d);
   --focus: light-dark(#1d755f, #aaf2d8);
+  --unread: light-dark(#d3213d, #ff6376);
   background: var(--canvas);
   color: var(--ink);
 }
@@ -22,6 +23,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .skip { position: fixed; top: .5rem; left: .5rem; transform: translateY(-160%); z-index: 20; background: var(--surface); padding: .5rem .75rem; }
 .skip:focus { transform: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .shell {
   position: sticky;
@@ -39,6 +41,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .mark { width: 1.55rem; height: 1.55rem; border: 2px solid var(--accent); border-radius: .45rem; box-shadow: inset 0 0 0 4px var(--surface); background: var(--accent); transform: rotate(-12deg); }
 .folding-menu { position: relative; }
 .folding-menu summary {
+  position: relative;
   display: flex;
   gap: .6rem;
   align-items: center;
@@ -73,6 +76,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
   box-shadow: 0 14px 36px #07141f33;
 }
 .folding-menu nav a {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -83,6 +87,17 @@ a { color: var(--accent); text-underline-offset: .2em; }
 }
 .folding-menu nav a:hover, .folding-menu nav a[aria-current="page"] { color: var(--accent); background: var(--soft); }
 .folding-menu nav a[aria-current="page"] { font-weight: 720; }
+.notification-dot {
+  position: absolute;
+  top: -.25rem;
+  right: -.25rem;
+  width: .82rem;
+  height: .82rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--unread);
+  pointer-events: none;
+}
 
 main { width: min(100%, 70rem); margin-inline: auto; padding: clamp(1rem, 3.5vw, 2.5rem); }
 .signed-out main { width: min(100%, 36rem); margin: clamp(1rem, 8vh, 5rem) auto; }
@@ -96,7 +111,7 @@ p { max-width: 62ch; color: var(--muted); }
 .greeting { padding-block: clamp(2.5rem, 10vw, 5rem); background: var(--soft); }
 .greeting p { color: var(--ink); font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 730; letter-spacing: -.035em; }
 label { display: block; font-weight: 600; }
-input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select {
+input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea {
   width: 100%;
   min-height: 44px;
   margin: .35rem 0 1rem;
@@ -107,6 +122,7 @@ input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select {
   color: var(--ink);
   font: inherit;
 }
+textarea { display: block; resize: vertical; }
 button, .action {
   display: inline-flex;
   align-items: center;
@@ -137,13 +153,49 @@ button.secondary:hover { background: var(--soft); filter: none; }
 .app-heading, .app-actions, .account-picker { display: flex; align-items: center; gap: .75rem; }
 .app-heading h1 { margin: 0; }
 .app-actions, .account-picker { flex-wrap: wrap; }
+h2 + .app-actions { margin-top: .75rem; }
 .app-actions .secondary-link { display: inline-flex; align-items: center; min-height: 44px; }
 .account-picker select { flex: 1 1 17rem; min-width: 0; margin: 0; }
 .account-id { color: var(--ink); overflow-wrap: anywhere; }
+.display-name { color: var(--ink); overflow-wrap: anywhere; }
+.display-name-form { max-width: 30rem; margin-top: .75rem; }
+#profile-settings { scroll-margin-top: 5rem; }
 .app-access-list { list-style: none; padding: 0; margin: .7rem 0 0; }
 .app-access-list li { display: flex; align-items: center; justify-content: space-between; gap: .55rem; padding: .65rem 0; border-top: 1px solid var(--line); }
 .app-access-list strong, .app-access-list small { display: block; }
 .app-access-list small { color: var(--muted); }
+
+.dashboard-notifications { margin-bottom: 1.65rem; scroll-margin-top: 5rem; }
+.notification-list { list-style: none; padding: 0; margin: .75rem 0 0; }
+.notification-card { margin-bottom: .65rem; overflow-wrap: anywhere; }
+.notification-card.unread { border-inline-start: .25rem solid var(--accent); }
+.notification-card h3 { font-size: 1.16rem; }
+.notification-meta { display: flex; flex-wrap: wrap; gap: .35rem .7rem; margin-bottom: .45rem; color: var(--muted); font-size: .85rem; }
+.notification-status { font-weight: 650; }
+.notification-card.unread .notification-status { color: var(--accent); }
+.notification-message { white-space: pre-wrap; margin: .5rem 0 .85rem; }
+
+.notification-composer { max-width: 47rem; }
+.notification-composer > :is(.saved-status, .form-error) { margin-top: 0; }
+.form-error { color: light-dark(#9e1931, #ffafbd); }
+.notification-audience, .notification-accounts { min-width: 0; padding: 0; margin: 0 0 1rem; border: 0; }
+.notification-audience legend { padding: 0; font-weight: 650; }
+.audience-options { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: .25rem 0 .5rem; }
+.audience-options label, .recipient-option { display: flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer; }
+.notification-composer :is([type="radio"], [type="checkbox"]) { flex: none; accent-color: var(--accent); margin: 0; width: 1.1rem; height: 1.1rem; }
+.notification-accounts legend { font-size: .9rem; color: var(--muted); }
+.notification-audience:has([value="all"]:checked) .notification-accounts { display: none; }
+.recipient-list {
+  max-height: 17rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  margin-top: .35rem;
+}
+.recipient-option { padding: .5rem .65rem; overflow-wrap: anywhere; }
+.recipient-option + .recipient-option { border-top: 1px solid var(--line); }
+.recipient-option:has(input:checked) { background: var(--soft); }
+.recipient-option small { display: block; color: var(--muted); font-weight: 400; }
 
 [data-wallpaper="lagoon"] {
   --wallpaper: radial-gradient(ellipse at 95% 100%, #288e7c, transparent 53%),
@@ -309,7 +361,7 @@ button.secondary:hover { background: var(--soft); filter: none; }
 .selected-tile .tile-picker-target, .drop-target .tile-picker-target { border-style: solid; outline: 2px solid #bcf2dc; outline-offset: 2px; }
 .dragging-tile { opacity: .62; }
 .launcher-dock { display: flex; justify-content: center; margin-top: auto; padding-top: .5rem; }
-.dock-link { display: flex; align-items: center; gap: .6rem; padding: .55rem 1rem; min-height: 48px; border-width: 1px; border-style: solid; border-radius: 999px; font-weight: 680; text-decoration: none; }
+.dock-link { position: relative; display: flex; align-items: center; gap: .6rem; padding: .55rem 1rem; min-height: 48px; border-width: 1px; border-style: solid; border-radius: 999px; font-weight: 680; text-decoration: none; }
 .apps-icon { width: 1rem; height: 1rem; background: radial-gradient(circle, currentColor 32%, transparent 36%) 0 0 / 33.333% 33.333%; }
 
 dialog {
