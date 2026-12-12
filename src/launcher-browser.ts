@@ -46,6 +46,14 @@ if (calendarView) {
   }
 }
 
+const importStep = document.querySelector<HTMLFormElement>("form[data-google-import-advance]");
+if (importStep) {
+  const timer = window.setTimeout(() => importStep.requestSubmit(), 350);
+  importStep.addEventListener("submit", () => window.clearTimeout(timer), { once: true });
+  document.querySelector("form[data-google-import-stop]")
+    ?.addEventListener("submit", () => window.clearTimeout(timer), { once: true });
+}
+
 function updateWidgets(grid: HTMLElement) {
   const date = new Date();
   for (const clock of grid.querySelectorAll<HTMLTimeElement>("[data-clock]")) {

@@ -1,6 +1,8 @@
 import { displayNameLength, getAccount, listAccounts, parseDisplayName, renameAccount } from "./accounts";
 import { canAddPasskey, configuredOrigin, getSession, handleAuth, readJson, type Env, type Session } from "./auth";
 import { accessibleModules, accountAppGrants, changeAppAccess } from "./app-access";
+import { clearExpiredGoogleImports } from "./calendar/google-store";
+import { googleCallbackPath } from "./calendar/paths";
 import { isUuid } from "./ids";
 import { appDetails, appStore, home, settings } from "./launcher-pages";
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
@@ -13,7 +15,14 @@ import {
   type Appearance, type Preferences,
 } from "./preferences";
 
-const appRoutes = new Map(modules.map((module) => [modulePath(module), module]));
+const moduleRoutes = modules.flatMap((module) => {
+  const form = "handle" in module;
+  return [
+    { path: modulePath(module), module, form },
+    ...(form ? module.routes ?? [] : []).map((route) => ({ ...route, module })),
+  ];
+});
+const appRoutes = new Map(moduleRoutes.map(({ path, module }) => [path, module]));
 const storeRoutes = new Map(modules.map((module) => [appStorePath(module), module]));
 const appAccessPath = "/admin/app-access";
 const adminNotificationsPath = "/admin/notifications";
@@ -22,7 +31,7 @@ const pagePaths = new Set([
   "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath, adminNotificationsPath,
   ...appRoutes.keys(), ...storeRoutes.keys(),
 ]);
-const moduleForms = modules.filter((module) => "handle" in module).map(modulePath);
+const moduleForms = moduleRoutes.filter(({ form }) => form).map(({ path }) => path);
 const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath,
   ...storeRoutes.keys(), ...moduleForms]);
 const invalidDisplayName = `Enter a display name between 1 and ${displayNameLength} characters on one line.`;
@@ -131,7 +140,10 @@ async function route(request: Request, env: Env, origin: URL) {
   if (path === layoutPath && !session) {
     return Response.json({ error: "Sign in again before saving Home." }, { status: 401 });
   }
-  if (!session) return redirect(`/sign-in?next=${encodeURIComponent(path)}`);
+  if (!session) {
+    const app = appRoutes.get(path);
+    return redirect(`/sign-in?next=${encodeURIComponent(app ? modulePath(app) : path)}`);
+  }
 
   if (path === "/dashboard") {
     if (saving) {
@@ -194,7 +206,7 @@ async function route(request: Request, env: Env, origin: URL) {
   const module = details ?? appRoutes.get(path);
   if (module && apps.includes(module)) {
     if (!details) {
-      return "handle" in module ? module.handle({ request, db: env.DB, session, appearance: preferences })
+      return "handle" in module ? module.handle({ request, env, origin, session, appearance: preferences })
         : page(module.title, module.render(), { session, path, appearance: preferences });
     }
     if (saving) return updateHomeShortcut(request, env.DB, session, preferences, details);
@@ -206,6 +218,10 @@ async function route(request: Request, env: Env, origin: URL) {
 }
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env) {
+    await clearExpiredGoogleImports(env.DB);
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     let response: Response;
     try {
@@ -220,7 +236,7 @@ export default {
         : new Response("The service is temporarily unavailable.", { status: 500 });
     }
     response.headers.set("Cache-Control", "no-store");
-    response.headers.set("Referrer-Policy", "same-origin");
+    response.headers.set("Referrer-Policy", new URL(request.url).pathname === googleCallbackPath ? "no-referrer" : "same-origin");
     response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Content-Security-Policy",
       "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");

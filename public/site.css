@@ -181,7 +181,7 @@ h2 + .app-actions { margin-top: .75rem; }
 .notification-audience legend { padding: 0; font-weight: 650; }
 .audience-options { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: .25rem 0 .5rem; }
 .audience-options label, .recipient-option { display: flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer; }
-.notification-composer :is([type="radio"], [type="checkbox"]) { flex: none; accent-color: var(--accent); margin: 0; width: 1.1rem; height: 1.1rem; }
+:is(.notification-composer, .google-import-panel) :is([type="radio"], [type="checkbox"]) { flex: none; accent-color: var(--accent); margin: 0; width: 1.1rem; height: 1.1rem; }
 .notification-accounts legend { font-size: .9rem; color: var(--muted); }
 .notification-audience:has([value="all"]:checked) .notification-accounts { display: none; }
 .recipient-list {
@@ -275,6 +275,16 @@ h2 + .app-actions { margin-top: .75rem; }
 .calendar-editor:has([name="all-day"]:checked) .all-day-label { display: block; }
 .calendar-remove { color: light-dark(#9e1931, #ffafbd); }
 .calendar-remove-button { background: light-dark(#8f2032, #ffafbd); border-color: transparent; color: light-dark(#fff, #39101c); }
+.calendar-source-description { white-space: pre-wrap; }
+.google-event-details h1 { font-size: clamp(1.45rem, 4vw, 2rem); }
+.google-import-panel { max-width: 39rem; overflow-wrap: anywhere; }
+.google-import-panel > p:first-child { margin-top: 0; }
+.google-import-panel h2 { margin-bottom: .85rem; }
+.google-import-panel > form + form { margin-top: .75rem; }
+.google-import-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .55rem; }
+.google-import-counts > div { background: var(--canvas); border: 1px solid var(--line); border-radius: .65rem; padding: .65rem; }
+.google-import-counts dt { color: var(--muted); font-size: .85rem; }
+.google-import-counts dd { margin: .2rem 0 0; font-size: 1.25rem; font-weight: 720; font-variant-numeric: tabular-nums; }
 
 [data-wallpaper="lagoon"] {
   --wallpaper: radial-gradient(ellipse at 95% 100%, #288e7c, transparent 53%),

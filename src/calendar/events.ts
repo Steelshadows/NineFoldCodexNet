@@ -4,14 +4,20 @@ import {
 
 export const eventLimits = { title: 120, location: 160, notes: 2000 };
 
-type EventRange =
+export type EventRange =
   | { startDay: number; endDay: number; startAt: null; endAt: null; timeZone: null }
   | { startDay: null; endDay: null; startAt: number; endAt: number; timeZone: string };
 
 type EventContent = EventRange & { title: string; location: string };
 type EventInput = EventContent & { notes: string };
-export type EventSummary = EventContent & { id: string };
-export type CalendarEvent = EventInput & { id: string; revision: number };
+export type EventSummary = EventContent & { id: string; googleCalendar: string | null };
+export type CalendarEvent = EventInput & {
+  id: string;
+  revision: number;
+  googleCalendar: string | null;
+  googleDescription: string | null;
+  googleCancelled: number;
+};
 
 export interface EventFields {
   title: string;
@@ -26,21 +32,26 @@ export interface EventFields {
 
 const eventColumns = `
   id, title, location, start_day AS startDay, end_day AS endDay,
-  start_at AS startAt, end_at AS endAt, time_zone AS timeZone
+  start_at AS startAt, end_at AS endAt, time_zone AS timeZone, google_calendar_name AS googleCalendar
 `;
 
 export async function listCalendarEvents(db: D1Database, owner: string, first: CalendarDay, end: CalendarDay, zone: string) {
   const result = await db.prepare(`
-    SELECT ${eventColumns} FROM calendar_events WHERE owner_id = ? AND start_day < ? AND end_day > ?
+    SELECT ${eventColumns} FROM calendar_events
+    WHERE owner_id = ? AND google_cancelled = 0 AND start_day < ? AND end_day > ?
     UNION ALL
-    SELECT ${eventColumns} FROM calendar_events WHERE owner_id = ? AND start_at < ? AND end_at > ?
+    SELECT ${eventColumns} FROM calendar_events
+    WHERE owner_id = ? AND google_cancelled = 0 AND start_at < ? AND end_at > ?
   `).bind(owner, dayNumber(end), dayNumber(first), owner, startOfDay(end, zone), startOfDay(first, zone))
     .all<EventSummary>();
   return result.results;
 }
 
 export function getCalendarEvent(db: D1Database, owner: string, id: string) {
-  return db.prepare(`SELECT ${eventColumns}, notes, revision FROM calendar_events WHERE owner_id = ? AND id = ?`)
+  return db.prepare(`
+    SELECT ${eventColumns}, notes, revision, google_description AS googleDescription, google_cancelled AS googleCancelled
+    FROM calendar_events WHERE owner_id = ? AND id = ?
+  `)
     .bind(owner, id).first<CalendarEvent>();
 }
 
@@ -62,8 +73,20 @@ export async function updateCalendarEvent(db: D1Database, owner: string, current
     UPDATE calendar_events
     SET title = ?, location = ?, notes = ?, start_day = ?, end_day = ?, start_at = ?, end_at = ?, time_zone = ?,
       revision = revision + 1
-    WHERE owner_id = ? AND id = ? AND revision = ?
+    WHERE owner_id = ? AND id = ? AND revision = ? AND google_calendar_id IS NULL
   `).bind(...eventValues(event), owner, current.id, current.revision).run();
+  return result.meta.changes === 1;
+}
+
+export function validCalendarNotes(notes: string) {
+  return notes.length <= eventLimits.notes && !notes.includes("\0");
+}
+
+export async function saveGoogleEventNotes(db: D1Database, owner: string, event: CalendarEvent, notes: string) {
+  const result = await db.prepare(`
+    UPDATE calendar_events SET notes = ?, revision = revision + 1
+    WHERE owner_id = ? AND id = ? AND revision = ? AND google_calendar_id IS NOT NULL
+  `).bind(notes, owner, event.id, event.revision).run();
   return result.meta.changes === 1;
 }
 
@@ -112,7 +135,7 @@ export function validateEvent(fields: EventFields, timeZone: string): { event: E
   if (!title || title.length > eventLimits.title || control.test(title)) {
     return { error: `Enter a title of 1 to ${eventLimits.title} characters.` };
   }
-  if (location.length > eventLimits.location || notes.length > eventLimits.notes || control.test(location) || notes.includes("\0")) {
+  if (location.length > eventLimits.location || control.test(location) || !validCalendarNotes(notes)) {
     return { error: "Enter a shorter location or notes using plain text." };
   }
   const start = parseCalendarDay(fields.startDate);

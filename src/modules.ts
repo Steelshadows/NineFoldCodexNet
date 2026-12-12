@@ -1,10 +1,12 @@
-import type { Role, Session } from "./auth";
-import { calendarKey, handleCalendar } from "./calendar";
+import type { Env, Role, Session } from "./auth";
+import { handleCalendar } from "./calendar";
+import { calendarKey, googleCallbackPath, googleImportPath } from "./calendar/paths";
 import type { Appearance } from "./preferences";
 
 export interface ModuleRequest {
   request: Request;
-  db: D1Database;
+  env: Env;
+  origin: URL;
   session: Session;
   appearance: Appearance;
 }
@@ -14,7 +16,10 @@ export type FeatureModule = {
   title: string;
   description: string;
   role?: Role;
-} & ({ render: () => string } | { handle: (context: ModuleRequest) => Promise<Response> });
+} & ({ render: () => string } | {
+  handle: (context: ModuleRequest) => Promise<Response>;
+  routes?: readonly { path: string; form?: boolean }[];
+});
 
 export const modules: readonly FeatureModule[] = [
   {
@@ -28,6 +33,7 @@ export const modules: readonly FeatureModule[] = [
     title: "Calendar",
     description: "Plan your days with a private agenda for appointments and all-day events.",
     handle: handleCalendar,
+    routes: [{ path: googleImportPath, form: true }, { path: googleCallbackPath }],
   },
 ];
 

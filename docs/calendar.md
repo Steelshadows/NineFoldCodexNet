@@ -1,6 +1,6 @@
 # Calendar and Google Calendar import
 
-The Calendar app gives each account a private agenda. It builds on the discovery plan’s Lepel planner, which starts with an ordinary agenda and lets people plan the energy a day might take. Calendar provides the events that future planning and tracking apps can refer to. Google Calendar import is planned below. [Archived discovery plan](<Project discovery plan.docx.old>)
+The Calendar app gives each account a private agenda. It builds on the discovery plan’s Lepel planner, which starts with an ordinary agenda and lets people plan the energy a day might take. Calendar provides the events that future planning and tracking apps can refer to. [Archived discovery plan](<Project discovery plan.docx.old>)
 
 ## First release
 
@@ -11,26 +11,39 @@ The month picker and day agenda show events that overlap the selected dates. Tim
 
 An all-day event's **Last day** is inclusive in the editor. D1 stores the range as date-only day numbers with an exclusive end. This keeps dates stable across time zone changes. Native events have stable IDs and an edit revision to protect changes made on another device. All Calendar reads and writes require an app grant and the signed-in account's ownership.
 
-## Planned Google import
+## Import from Google
 
-Under **Import from Google**, let the user connect Google, pick calendars and a date range, and confirm the import. Show progress and a result with imported, updated, and skipped counts. Show the Google calendar name on imported events.
+Open **Calendar → Import from Google**, authorize read-only access, choose one or more calendars and the first and last day, then select **Import events**. Both dates are inclusive. Calendar advances one page at a time and shows imported, updated, skipped, and cancelled counts. If a Google request fails temporarily, use **Continue import** to retry the same page. Open **Import from Google** in the same NineFold session to resume an interrupted run.
 
-1. Register a Google Cloud OAuth web client and enable the Calendar API. Configure the consent screen and the exact callback `https://ninefoldcodex.nl/modules/calendar/import/google/callback`. Keep the client secret in a Worker secret. Use test users during development and complete any Google consent verification required for public access. [Google web server OAuth flow](https://developers.google.com/identity/protocols/oauth2/web-server)
-2. Start the connection from a signed-in NineFold session with Calendar access. Bind a one-use OAuth state and PKCE verifier to that account and session, give both a short expiry, and validate them on callback before exchanging the authorization code. Use `calendar.calendarlist.readonly` to list calendars and `calendar.events.readonly` to read events. [Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth)
-3. Use the calendar list to show the user's calendars and persist the ones they select for this import. Fetch their events in the selected window with `events.list`, `singleEvents=true`, and page tokens. Expand recurring series within that window and handle explicit cancellations. Process and commit one bounded batch at a time so progress can resume after a failed request. [Calendar list](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList/list) · [Event list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)
-4. Make it an on-demand import. Keep the short-lived access token encrypted in D1 with a separate Worker key while the import runs. Clear it on completion, cancellation, or expiry. A later import can reconnect to Google and update the same records. Continuous sync can follow if usage calls for it.
+Imported events show their Google calendar name. Open one to read its source details or edit personal notes. Update the source title, times, or location in Google, then import those dates again. A repeat import updates records with newer source versions and preserves the NineFold IDs and personal notes. Explicit Google cancellations hide the affected imported events from the agenda. A removed local copy can return if you import it again.
+
+Each import reads a snapshot of the selected date range. Reconnect for a later import to pick up Google changes. Events that move beyond your chosen dates can be picked up by importing a range that includes their new dates. **Stop import** disconnects Google and keeps the pages already saved.
+
+### Enable Google import
+
+1. Enable the Google Calendar API in your Google Cloud project. Under **Google Auth Platform**, configure the consent screen and audience. For an external app in testing, add the Google accounts that should be able to connect as test users. Google may require consent verification before wider access. [Enable Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) · [Google web server OAuth flow](https://developers.google.com/identity/protocols/oauth2/web-server)
+2. In **Data Access**, add `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events.readonly`. Under **Clients**, create a **Web application** client with the authorized redirect URI `https://ninefoldcodex.nl/modules/calendar/import/google/callback`. For local Google testing, also authorize `http://localhost:8787/modules/calendar/import/google/callback` and visit the site on that exact hostname and port. [Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth)
+3. In the Cloudflare Worker’s **Settings → Variables and Secrets**, add `GOOGLE_CALENDAR_CLIENT_ID` as a variable or secret and `GOOGLE_CALENDAR_CLIENT_SECRET` as a secret. Add `GOOGLE_CALENDAR_TOKEN_KEY` as a separate secret containing 32 random bytes encoded as 64 hex characters. From an authenticated terminal, these commands set the same values.
+
+   ```sh
+   npx wrangler secret put GOOGLE_CALENDAR_CLIENT_ID
+   npx wrangler secret put GOOGLE_CALENDAR_CLIENT_SECRET
+   openssl rand -hex 32 | npx wrangler secret put GOOGLE_CALENDAR_TOKEN_KEY
+   ```
+
+4. For local Google testing, put the same three values in a local `.dev.vars` file and run the usual `npm run db:local` and `npm run dev` commands. Open Calendar with an authorized NineFold account and complete a test import.
 
 ## Data and behavior
 
 | Record | Purpose |
 | --- | --- |
 | Calendar event | Stable NineFold ID, owner account, title, time or date range, time zone for timed events, optional location and notes, and edit revision. |
-| Google event reference, planned | Owner, Google calendar ID, Google event ID, and source update time. Retain the recurring series ID and original start when supplied. |
-| Import run, planned | Owner, selected calendars and date window, page cursor, counts, and status. Update the cursor and events in the same D1 batch. |
+| Google event reference | Owner, Google calendar ID, Google event ID, source update time, cancellation state, and recurring series ID and original start when supplied. |
+| Import run | Owner, initiating NineFold session, selected calendars and date window, page cursor, counts, and status. The cursor and event writes commit in the same D1 batch. |
 
-Use the owner and Google event reference as the import key so a retry updates the same event. Compare source update times so an older batch leaves the latest imported version in place. Keep the NineFold ID stable for links from other apps. Apply explicit Google cancellations to the imported record. Keep personal notes and any future spoon entries in fields or records that a re-import will preserve.
+OAuth state is single use and bound to the initiating NineFold session. The PKCE verifier and short-lived Google access token are encrypted with AES-GCM. Access credentials are erased after completion, disconnect, or sign-out. The Worker rejects expired credentials and runs a cleanup every 15 minutes. A new connection from the same account replaces its current import. [Google web server OAuth flow](https://developers.google.com/identity/protocols/oauth2/web-server)
 
-Store timed events as instants with their source timezone. Store all-day start and exclusive end as calendar dates so they stay on the correct days when the user travels or daylight saving time changes. Query events by the signed-in account and the displayed date window. Check Calendar access and account ownership on reads, writes, imports, and callbacks.
+Import requests read Google calendar lists page by page and up to 20 events at a time. Google expands recurring events into instances. The Worker scopes event lookups to the signed-in owner and checks the Calendar grant again before committing each page. Timed events retain their instants and source time zone. All-day events retain their calendar dates across time zones. [Calendar list](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList/list) · [Event list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)
 
 ## How the archived ideas can become apps
 

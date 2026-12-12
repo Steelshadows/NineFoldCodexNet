@@ -4,14 +4,14 @@ import { redirect } from "../pages";
 import { calendarTimeZone, fromDayNumber, localDateTime, parseCalendarDay, parseTimeZone, todayIn, type CalendarDay } from "./dates";
 import {
   createCalendarEvent, deleteCalendarEvent, eventFields, getCalendarEvent, listCalendarEvents,
-  readEventFields, updateCalendarEvent, validateEvent,
+  readEventFields, saveGoogleEventNotes, updateCalendarEvent, validCalendarNotes, validateEvent,
 } from "./events";
-import { calendarOverview, calendarProblem, calendarUrl, confirmEventRemoval, eventEditor } from "./pages";
-
-export { calendarKey } from "./pages";
+import { calendarOverview, calendarProblem, calendarUrl, confirmEventRemoval, eventEditor, googleEventDetails } from "./pages";
+import { handleGoogleImport } from "./google-import";
+import { calendarPath } from "./paths";
 
 async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: string) {
-  const { request, db, session: { userId } } = context;
+  const { request, env: { DB: db }, session: { userId } } = context;
   const form = await request.formData();
   const id = form.get("id");
   const operation = form.get("operation");
@@ -32,6 +32,16 @@ async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: s
     return redirect(calendarUrl(day, { change: "removed" }));
   }
 
+  if (current?.googleCalendar) {
+    const value = form.get("notes");
+    const notes = typeof value === "string" ? value.trim() : "";
+    if (typeof value !== "string" || !validCalendarNotes(notes)) {
+      return googleEventDetails(context, day, current, notes, "Enter shorter personal notes using plain text.");
+    }
+    if (!await saveGoogleEventNotes(db, userId, current, notes)) return calendarProblem(context, day, conflict, 409);
+    return redirect(calendarUrl(day, { change: "saved" }));
+  }
+
   const fields = readEventFields(form);
   const eventZone = current?.timeZone ?? parseTimeZone(form.get("time-zone")) ?? deviceZone;
   const result = validateEvent(fields, eventZone);
@@ -48,8 +58,10 @@ async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: s
 }
 
 export async function handleCalendar(context: ModuleRequest) {
-  const { request, db, session: { userId } } = context;
-  const query = new URL(request.url).searchParams;
+  const { request, env: { DB: db }, session: { userId } } = context;
+  const url = new URL(request.url);
+  if (url.pathname !== calendarPath) return handleGoogleImport(context, url);
+  const query = url.searchParams;
   const timeZone = calendarTimeZone(request);
   const today = todayIn(timeZone);
   const day = parseCalendarDay(query.get("day")) ?? today;
@@ -61,6 +73,7 @@ export async function handleCalendar(context: ModuleRequest) {
     const event = isUuid(id) ? await getCalendarEvent(db, userId, id) : null;
     if (!event) return calendarProblem(context, day, "Event not found.", 404);
     if (query.get("remove") === "1") return confirmEventRemoval(context, day, event);
+    if (event.googleCalendar) return googleEventDetails(context, day, event);
     return eventEditor(context, day, timeZone, event.id, eventFields(day, event), event);
   }
 

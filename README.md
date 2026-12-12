@@ -20,7 +20,7 @@ Change your display name in **Settings → Profile**. Administrators can select 
 
 Grant **Calendar** to your account under **Administration → Manage app access**, then launch it from the **App store** or add a Home shortcut. Pick a date and choose **Add event**. Open an event to edit or remove it. Select **All day** to schedule one or more full days. The agenda shows timed events in your device's time zone.
 
-Each account has a private calendar. Google Calendar import is planned in the [Calendar design](docs/calendar.md).
+Each account has a private calendar. Use **Import from Google** to connect Google and choose calendars and dates to copy after an administrator sets up OAuth. [Google Calendar setup](docs/calendar.md#enable-google-import)
 
 ## Run locally
 
@@ -43,7 +43,7 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
 
 1. In Workers & Pages, open `ninefoldcodexnet`. Wrangler binds `DB` to the existing `ninefoldcodex` D1 database. Use the Cloudflare account that owns both resources.
 2. Verify that **Domains & Routes** lists the custom domain `ninefoldcodex.nl`. The production `APP_ORIGIN` in `wrangler.jsonc` is `https://ninefoldcodex.nl`. Use that address to enroll passkeys and sign in. Owner setup and passkey sign-in require no runtime authentication secrets.
-3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. Migration `0004_account_app_access.sql` grants Hello World to accounts that already exist. Migration `0005_account_profiles_and_notifications.sql` adds display names and notification delivery. Migration `0006_calendar_events.sql` adds private Calendar storage. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
+3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. Migration `0004_account_app_access.sql` grants Hello World to accounts that already exist. Migration `0005_account_profiles_and_notifications.sql` adds display names and notification delivery. Migration `0006_calendar_events.sql` adds private Calendar storage. Migration `0007_google_calendar_import.sql` adds Google event references and import progress. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
 
    ```sh
    npx wrangler d1 migrations apply DB --remote

@@ -3,10 +3,9 @@ import { escape, page } from "../pages";
 import {
   dateForLabel, dayNumber, earliestDay, fromDayNumber, latestDay, parseCalendarDay, startOfDay, type CalendarDay,
 } from "./dates";
-import { eventLimits, type CalendarEvent, type EventFields, type EventSummary } from "./events";
+import { eventFields, eventLimits, type CalendarEvent, type EventFields, type EventSummary } from "./events";
+import { calendarPath, googleImportPath } from "./paths";
 
-export const calendarKey = "calendar";
-const calendarPath = `/modules/${calendarKey}`;
 const monthFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
@@ -104,12 +103,16 @@ export function calendarOverview(
       <span class="calendar-event-time">${escape(agendaTime(event, dayStart, dayEnd, clock))}</span>
       <strong>${escape(event.title)}</strong>
       ${event.location ? `<small>${escape(event.location)}</small>` : ""}
+      ${event.googleCalendar ? `<small>Google Calendar · ${escape(event.googleCalendar)}</small>` : ""}
     </a></li>`).join("");
   return page("Calendar", `
     <div data-calendar-time-zone="${escape(timeZone)}">
       <header class="calendar-header">
         <h1>Calendar</h1>
-        <a class="action" href="${escape(calendarUrl(day, { event: "new" }))}">Add event</a>
+        <div class="app-actions">
+          <a class="secondary-link" href="${googleImportPath}?day=${day}">Import from Google</a>
+          <a class="action" href="${escape(calendarUrl(day, { event: "new" }))}">Add event</a>
+        </div>
       </header>
       ${notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : ""}
       <div class="calendar-layout">
@@ -122,6 +125,39 @@ export function calendarOverview(
       </div>
     </div>
   `, { session, appearance, path: calendarPath });
+}
+
+export function googleEventDetails(
+  { session, appearance }: ModuleRequest, day: CalendarDay, event: CalendarEvent, notes = event.notes, error = "",
+) {
+  const fields = eventFields(day, event);
+  const when = fields.allDay ? `${fields.startDate} – ${fields.endDate} · All day`
+    : `${fields.startDate} ${fields.startTime} – ${fields.endDate} ${fields.endTime} · ${event.timeZone}`;
+  const back = escape(calendarUrl(day));
+  return page(event.title, `
+    <a class="back-link" href="${back}">← Calendar</a>
+    <section class="panel calendar-editor google-event-details">
+      <h1>${escape(event.title)}</h1>
+      <p>Google Calendar · ${escape(event.googleCalendar ?? "")}</p>
+      ${event.googleCancelled ? '<p class="form-error">Cancelled in Google Calendar.</p>' : ""}
+      <p>${escape(when)}</p>
+      ${event.location ? `<p>${escape(event.location)}</p>` : ""}
+      ${event.googleDescription ? `<p class="calendar-source-description">${escape(event.googleDescription)}</p>` : ""}
+      <form method="post" action="${back}">
+        ${error ? `<p class="form-error" role="alert">${escape(error)}</p>` : ""}
+        <input type="hidden" name="operation" value="update">
+        <input type="hidden" name="id" value="${escape(event.id)}">
+        <input type="hidden" name="revision" value="${event.revision}">
+        <label for="event-notes">Personal notes</label>
+        <textarea id="event-notes" name="notes" rows="4" maxlength="${eventLimits.notes}">${escape(notes.slice(0, eventLimits.notes))}</textarea>
+        <div class="app-actions">
+          <button type="submit">Save notes</button>
+          <a class="secondary-link" href="${back}">Back to Calendar</a>
+          <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: event.id, remove: true }))}">Remove event</a>
+        </div>
+      </form>
+    </section>
+  `, { session, appearance, path: calendarPath, status: error ? 400 : 200 });
 }
 
 export function eventEditor(

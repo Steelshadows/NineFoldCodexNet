@@ -12,12 +12,16 @@ export interface Env {
   DB: D1Database;
   AUTH_LIMIT: RateLimit;
   APP_ORIGIN?: string;
+  GOOGLE_CALENDAR_CLIENT_ID?: string;
+  GOOGLE_CALENDAR_CLIENT_SECRET?: string;
+  GOOGLE_CALENDAR_TOKEN_KEY?: string;
 }
 
 export type Role = "administrator" | "member";
 
 export interface Session {
   userId: string;
+  sessionHash: string;
   role: Role;
   createdAt: number;
   displayName: string | null;
@@ -119,7 +123,8 @@ export async function getSession(request: Request, db: D1Database, origin: URL) 
   const value = readCookie(request, "ninefold-session", origin);
   if (!value) return null;
   return db.prepare(`
-    SELECT users.id AS userId, users.role, sessions.created_at AS createdAt, users.display_name AS displayName,
+    SELECT users.id AS userId, sessions.token_hash AS sessionHash,
+      users.role, sessions.created_at AS createdAt, users.display_name AS displayName,
       EXISTS (SELECT 1 FROM notification_recipients
         WHERE account_id = users.id AND read_at IS NULL AND dismissed_at IS NULL) AS hasUnreadNotifications
     FROM sessions JOIN users ON users.id = sessions.user_id
