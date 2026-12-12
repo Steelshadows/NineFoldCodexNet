@@ -47,6 +47,30 @@ export async function listCalendarEvents(db: D1Database, owner: string, first: C
   return result.results;
 }
 
+export async function adjacentEventDay(
+  db: D1Database, owner: string, boundary: CalendarDay, timeZone: string, direction: "from" | "before",
+) {
+  const earlier = direction === "before";
+  const day = dayNumber(boundary);
+  const instant = startOfDay(boundary, timeZone);
+  const row = await db.prepare(`
+    SELECT
+      (SELECT ${earlier ? "MAX(end_day) - 1" : "MIN(start_day)"} FROM calendar_events
+        WHERE owner_id = ? AND google_cancelled = 0 AND ${earlier ? "start_day < ?" : "end_day > ?"}) AS allDay,
+      (SELECT ${earlier ? "MAX(end_at) - 1" : "MIN(start_at)"} FROM calendar_events
+        WHERE owner_id = ? AND google_cancelled = 0 AND ${earlier ? "start_at < ?" : "end_at > ?"}) AS timed
+  `).bind(owner, day, owner, instant).first<{ allDay: number | null; timed: number | null }>();
+  const dates: number[] = [];
+  if (row?.allDay != null) dates.push(earlier ? Math.min(row.allDay, day - 1) : Math.max(row.allDay, day));
+  if (row?.timed != null) {
+    const nearest = earlier ? Math.min(row.timed, instant - 1) : Math.max(row.timed, instant);
+    dates.push(dayNumber(localDateTime(nearest, timeZone).toPlainDate()));
+  }
+  if (!dates.length) return null;
+  const nearest = earlier ? Math.max(...dates) : Math.min(...dates);
+  return parseCalendarDay(fromDayNumber(nearest).toString());
+}
+
 export function getCalendarEvent(db: D1Database, owner: string, id: string) {
   return db.prepare(`
     SELECT ${eventColumns}, notes, revision, google_description AS googleDescription, google_cancelled AS googleCancelled
@@ -91,9 +115,10 @@ export async function saveGoogleEventNotes(db: D1Database, owner: string, event:
 }
 
 export async function deleteCalendarEvent(db: D1Database, owner: string, event: CalendarEvent) {
-  const result = await db.prepare("DELETE FROM calendar_events WHERE owner_id = ? AND id = ? AND revision = ?")
-    .bind(owner, event.id, event.revision).run();
-  return result.meta.changes === 1;
+  const removed = await db.prepare(`
+    DELETE FROM calendar_events WHERE owner_id = ? AND id = ? AND revision = ? RETURNING id
+  `).bind(owner, event.id, event.revision).first<{ id: string }>();
+  return removed !== null;
 }
 
 export function eventFields(day: CalendarDay, event?: CalendarEvent): EventFields {

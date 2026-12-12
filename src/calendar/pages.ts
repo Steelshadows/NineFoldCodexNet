@@ -1,5 +1,6 @@
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
+import { agendaClock, agendaTime, calendarDayWindow, eventsOnDay } from "./agenda";
 import {
   dateForLabel, dayNumber, earliestDay, fromDayNumber, latestDay, parseCalendarDay, startOfDay, type CalendarDay,
 } from "./dates";
@@ -19,15 +20,6 @@ export function calendarUrl(day: CalendarDay | string, options?: { event?: strin
   if (options?.remove) query.set("remove", "1");
   if (options?.change) query.set("change", options.change);
   return `${calendarPath}?${query}`;
-}
-
-function agendaTime(event: EventSummary, dayStart: number, dayEnd: number, clock: Intl.DateTimeFormat) {
-  if (event.startDay !== null) return "All day";
-  if (event.startAt < dayStart && event.endAt > dayEnd) return "Continues all day";
-  const end = event.endAt === dayEnd ? "midnight" : clock.format(event.endAt);
-  if (event.startAt < dayStart) return `Until ${end}`;
-  const start = clock.format(event.startAt);
-  return event.endAt > dayEnd ? `From ${start} · continues` : `${start}–${end}`;
 }
 
 function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string) {
@@ -91,16 +83,11 @@ export function calendarOverview(
   events: EventSummary[], notice: string,
 ) {
   const month = day.with({ day: 1 });
-  const dayStart = startOfDay(day, timeZone);
-  const dayEnd = startOfDay(day.add({ days: 1 }), timeZone);
-  const ordinal = dayNumber(day);
-  const clock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const agenda = events.filter((event) => event.startDay !== null ? event.startDay <= ordinal && event.endDay > ordinal
-    : dayStart < dayEnd && event.startAt < dayEnd && event.endAt > dayStart)
-    .sort((a, b) => (a.startAt ?? Number.MIN_SAFE_INTEGER) - (b.startAt ?? Number.MIN_SAFE_INTEGER)
-      || a.title.localeCompare(b.title))
+  const window = calendarDayWindow(day, timeZone);
+  const clock = agendaClock(timeZone);
+  const agenda = eventsOnDay(events, window)
     .map((event) => `<li><a class="calendar-event" href="${escape(calendarUrl(day, { event: event.id }))}">
-      <span class="calendar-event-time">${escape(agendaTime(event, dayStart, dayEnd, clock))}</span>
+      <span class="calendar-event-time">${escape(agendaTime(event, window, clock))}</span>
       <strong>${escape(event.title)}</strong>
       ${event.location ? `<small>${escape(event.location)}</small>` : ""}
       ${event.googleCalendar ? `<small>Google Calendar · ${escape(event.googleCalendar)}</small>` : ""}
@@ -118,7 +105,7 @@ export function calendarOverview(
       <div class="calendar-layout">
         ${monthPicker(day, month, today, eventDays(month, events, timeZone))}
         <section class="panel calendar-agenda" id="agenda" aria-labelledby="calendar-agenda-title">
-          <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(ordinal))}</time></h2>
+          <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(window.ordinal))}</time></h2>
           <p class="calendar-zone">${escape(timeZone)}</p>
           ${agenda ? `<ul class="calendar-event-list">${agenda}</ul>` : "<p>No events scheduled.</p>"}
         </section>

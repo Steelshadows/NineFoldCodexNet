@@ -2,6 +2,8 @@ import type { Env, Role, Session } from "./auth";
 import { handleCalendar } from "./calendar";
 import { calendarKey, googleCallbackPath, googleImportPath } from "./calendar/paths";
 import type { Appearance } from "./preferences";
+import { handleSpoonPlanner } from "./spoon-planner";
+import { spoonPlannerKey } from "./spoon-planner/pages";
 
 export interface ModuleRequest {
   request: Request;
@@ -34,6 +36,12 @@ export const modules: readonly FeatureModule[] = [
     description: "Plan your days with a private agenda for appointments and all-day events.",
     handle: handleCalendar,
     routes: [{ path: googleImportPath, form: true }, { path: googleCallbackPath }],
+  },
+  {
+    key: spoonPlannerKey,
+    title: "Spoon Planner",
+    description: "See your appointments and plan how much energy they may take or restore.",
+    handle: handleSpoonPlanner,
   },
 ];
 

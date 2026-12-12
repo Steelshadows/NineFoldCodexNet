@@ -286,6 +286,20 @@ h2 + .app-actions { margin-top: .75rem; }
 .google-import-counts dt { color: var(--muted); font-size: .85rem; }
 .google-import-counts dd { margin: .2rem 0 0; font-size: 1.25rem; font-weight: 720; font-variant-numeric: tabular-nums; }
 
+.spoon-planner { width: min(100%, 41rem); margin-inline: auto; }
+.spoon-planner-header { margin-bottom: 1rem; }
+.spoon-planner-header h1 { margin-bottom: .35rem; }
+.spoon-day > h2 { font-size: clamp(1.05rem, 3.8vw, 1.3rem); overflow-wrap: anywhere; }
+.spoon-plan-summary { margin-top: .25rem; font-weight: 650; }
+.spoon-more:empty, .spoon-load-status:empty { display: none; }
+.spoon-appointment-title { overflow-wrap: anywhere; margin-bottom: .45rem; }
+.spoon-plan-form > p:first-child { margin-top: 0; }
+.spoon-plan-form label > small { color: var(--muted); font-weight: 400; }
+.spoon-range-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+.spoon-range-heading output { color: var(--accent); font-weight: 720; font-variant-numeric: tabular-nums; }
+.spoon-plan-form input[type="range"] { display: block; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.spoon-scale { display: flex; justify-content: space-between; gap: .35rem; margin-bottom: 1.25rem; color: var(--muted); font-size: .79rem; }
+
 [data-wallpaper="lagoon"] {
   --wallpaper: radial-gradient(ellipse at 95% 100%, #288e7c, transparent 53%),
     radial-gradient(ellipse at 84% 31%, #155260, transparent 60%), linear-gradient(143deg, #132235, #113c48);

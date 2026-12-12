@@ -1,0 +1,79 @@
+import { calendarDayWindow, eventOccursOnDay, eventsOnDay } from "../calendar/agenda";
+import {
+  calendarTimeZone, dayNumber, earliestDay, fromDayNumber, localDateTime, parseCalendarDay, todayIn, type CalendarDay,
+} from "../calendar/dates";
+import { adjacentEventDay, getCalendarEvent, listCalendarEvents } from "../calendar/events";
+import { isUuid } from "../ids";
+import type { ModuleRequest } from "../modules";
+import { redirect } from "../pages";
+import { emptyPlan, parseSpoonPlan } from "./fields";
+import { plannerAgenda, plannerProblem, plannerUrl, spoonPlanEditor, type PlannerDay } from "./pages";
+import { getSpoonPlan, listSpoonPlans, saveSpoonPlan } from "./plans";
+
+const daysPerPage = 7;
+
+async function openAppointment(context: ModuleRequest, zone: string, day: CalendarDay, id: string) {
+  const { env: { DB: db }, request, session } = context;
+  const event = isUuid(id) ? await getCalendarEvent(db, session.userId, id) : null;
+  if (!event || event.googleCancelled) return plannerProblem(context, zone, day, "Appointment not found.", 404);
+  if (!eventOccursOnDay(event, calendarDayWindow(day, zone))) {
+    const start = event.startDay !== null ? fromDayNumber(event.startDay)
+      : localDateTime(event.startAt, zone).toPlainDate();
+    day = parseCalendarDay(start.toString()) ?? day;
+  }
+
+  if (request.method === "GET") {
+    const plan = await getSpoonPlan(db, session.userId, event.id);
+    return spoonPlanEditor(context, zone, day, event, plan ?? emptyPlan);
+  }
+  const plan = parseSpoonPlan(await request.formData());
+  if (!plan) {
+    const saved = await getSpoonPlan(db, session.userId, event.id);
+    return spoonPlanEditor(context, zone, day, event, saved ?? emptyPlan, {
+      message: "Use a listed mood, a whole spoon value from −12 to +12, and a note of 400 characters or fewer.",
+      status: 400,
+    });
+  }
+  if (!await saveSpoonPlan(db, session, event.id, plan)) {
+    return spoonPlanEditor(context, zone, day, event, plan, {
+      message: "The appointment or plan changed. Go back and open the appointment again before saving.",
+      status: 409,
+    });
+  }
+  return redirect(plannerUrl(day, { saved: true }));
+}
+
+export async function handleSpoonPlanner(context: ModuleRequest) {
+  const { request, env: { DB: db }, session: { userId } } = context;
+  const query = new URL(request.url).searchParams;
+  const zone = calendarTimeZone(request);
+  const today = todayIn(zone);
+  const day = parseCalendarDay(query.get("day")) ?? today;
+  const id = query.get("event");
+  if (id !== null) return openAppointment(context, zone, day, id);
+  if (request.method === "POST") return plannerProblem(context, zone, day, "Choose an appointment to plan.", 400);
+
+  const before = parseCalendarDay(query.get("before"));
+  const last = before ? await adjacentEventDay(db, userId, before, zone, "before") : null;
+  const first = last ? parseCalendarDay(last.subtract({ days: daysPerPage - 1 }).toString())
+    ?? parseCalendarDay(earliestDay)! : day;
+  const end = last ? last.add({ days: 1 }) : first.add({ days: daysPerPage });
+  const [events, earlier, next] = await Promise.all([
+    listCalendarEvents(db, userId, first, end, zone),
+    adjacentEventDay(db, userId, first, zone, "before"),
+    adjacentEventDay(db, userId, end, zone, "from"),
+  ]);
+  const days: PlannerDay[] = [];
+  const lastOrdinal = dayNumber(end);
+  for (let ordinal = dayNumber(first); ordinal < lastOrdinal; ordinal++) {
+    const date = fromDayNumber(ordinal);
+    if (!events.length && !date.equals(today)) continue;
+    const window = calendarDayWindow(date, zone);
+    const appointments = eventsOnDay(events, window);
+    if (appointments.length || date.equals(today)) days.push({ day: date, window, events: appointments });
+  }
+  const plans = await listSpoonPlans(db, userId, events.map((event) => event.id));
+  return plannerAgenda(context, zone, days, plans, {
+    first, today, earlier: earlier !== null, next, saved: query.get("saved") === "1",
+  });
+}

@@ -1,4 +1,5 @@
 import { configureHomeGroups, groupApps } from "./home-groups-browser";
+import { configureSpoonPlanner } from "./spoon-planner/browser";
 
 const menu = document.querySelector<HTMLDetailsElement>(".folding-menu");
 
@@ -37,14 +38,16 @@ if (notificationTimes.length) {
 const calendarView = document.querySelector<HTMLElement>("[data-calendar-time-zone]");
 if (calendarView) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const cookie = `ninefold-calendar-zone=${encodeURIComponent(zone)}`;
+  const cookie = `ninefold-time-zone=${encodeURIComponent(zone)}`;
   const isSet = () => document.cookie.split(/;\s*/).includes(cookie);
   if (zone && zone !== calendarView.dataset.calendarTimeZone && !isSet()) {
     const secure = location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `${cookie}; Path=/modules/calendar; Max-Age=31536000; SameSite=Lax${secure}`;
+    document.cookie = `${cookie}; Path=/modules; Max-Age=31536000; SameSite=Lax${secure}`;
     if (isSet()) location.reload();
   }
 }
+
+configureSpoonPlanner();
 
 const importStep = document.querySelector<HTMLFormElement>("form[data-google-import-advance]");
 if (importStep) {

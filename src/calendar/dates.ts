@@ -29,10 +29,12 @@ export function dateForLabel(day: number) {
 }
 
 export function calendarTimeZone(request: Request) {
-  const cookie = request.headers.get("Cookie")?.split(/;\s*/).find((part) => part.startsWith("ninefold-calendar-zone="));
+  const cookies = request.headers.get("Cookie")?.split(/;\s*/) ?? [];
+  const cookie = cookies.find((part) => part.startsWith("ninefold-time-zone="))
+    ?? cookies.find((part) => part.startsWith("ninefold-calendar-zone="));
   if (!cookie) return "UTC";
   try {
-    return parseTimeZone(decodeURIComponent(cookie.slice("ninefold-calendar-zone=".length))) ?? "UTC";
+    return parseTimeZone(decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1))) ?? "UTC";
   } catch {
     return "UTC";
   }

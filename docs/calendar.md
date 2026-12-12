@@ -49,7 +49,7 @@ Import requests read Google calendar lists page by page and up to 20 events at a
 
 | Earlier idea | Proposed NineFold app |
 | --- | --- |
-| Lepel planner | **Spoon Planner** adds planned energy costs or gains to Calendar events and totals the plan for the day. |
+| Lepel planner | **Spoon Planner** gives each account a read-only appointment agenda with a saved mood, spoon value, and note per appointment. [Spoon Planner](spoon-planner.md) |
 | Lepel tracker | **Spoon Tracker** records actual costs or gains and unplanned events. A tracker entry can link to a Calendar event for a planned-versus-actual comparison. |
 | Lepel-la dashboard | **Energy Reports** shows day, week, month, and three-month comparisons. Export and opt-in pattern insights can follow. |
 | Heimdall | **Questionnaire Builder** creates question types, defines scoring, and manages invitations and results. |
@@ -57,7 +57,7 @@ Import requests read Google calendar lists page by page and up to 20 events at a
 | Hepheastus | **Personal Plans** guides people through templates for signal plans, wellness recovery action plans, and crisis cards. Each document belongs to its owner. |
 | VR AI buddy | A future VR interface can guide a person through an allowed questionnaire or plan using the app's validated question and answer flow. |
 
-For the spoon apps, positive values add energy and negative values spend it. Keep planned and actual entries separate. Treat a skipped event as zero actual and an unrecorded actual as pending. Report the difference as actual minus planned. Use stable event IDs and an explicit account-scoped interface between apps.
+Positive spoon values represent expenditure and negative values represent recovery. Future actuals will link to stable event IDs through an account-scoped interface. Treat a skipped event as zero actual and an unrecorded actual as pending. Report the difference as actual minus planned.
 
 ## Verification
 
