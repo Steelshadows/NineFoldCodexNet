@@ -1,6 +1,6 @@
 import type { Env, Role, Session } from "./auth";
 import { handleCalendar, readSharedCalendar } from "./calendar";
-import { calendarKey, googleCallbackPath, googleImportPath } from "./calendar/paths";
+import { calendarKey, clearCalendarPath, googleCallbackPath, googleImportPath } from "./calendar/paths";
 import type { Appearance } from "./preferences";
 import { handleSharedApps } from "./sharing";
 import { sharedAppsKey, sharedAppViewPath, type SharedAppView } from "./sharing/paths";
@@ -43,7 +43,7 @@ export const modules: readonly FeatureModule[] = [
     title: "Calendar",
     description: "Plan your days with a private agenda for appointments and all-day events.",
     handle: handleCalendar,
-    routes: [{ path: googleImportPath, form: true }, { path: googleCallbackPath }],
+    routes: [{ path: googleImportPath, form: true }, { path: googleCallbackPath }, { path: clearCalendarPath, form: true }],
     readOnly: {
       scope: "appointment details, Calendar notes, and imported event descriptions",
       open: readSharedCalendar,

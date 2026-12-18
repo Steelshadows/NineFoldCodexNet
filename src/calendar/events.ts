@@ -1,6 +1,10 @@
+import { isUuid } from "../ids";
 import {
-  dayNumber, fromDayNumber, localDateTime, localInstant, parseCalendarDay, startOfDay, type CalendarDay,
+  calendarDateWindow, dayNumber, fromDayNumber, localDateTime, localInstant, parseCalendarDay, startOfDay, type CalendarDay,
 } from "./dates";
+import { adjacentSeriesDay, expandSeries, parseOccurrenceId, seriesOccurrence, type CalendarSeries } from "./series";
+import { getCalendarSeries, listCalendarSeries } from "./series-store";
+import { allSources, includesNineFold, sourcePredicate, type CalendarSource } from "./sources";
 
 export const eventLimits = { title: 120, location: 160, notes: 2000 };
 
@@ -9,7 +13,7 @@ export type EventRange =
   | { startDay: null; endDay: null; startAt: number; endAt: number; timeZone: string };
 
 type EventContent = EventRange & { title: string; location: string };
-type EventInput = EventContent & { notes: string };
+export type EventInput = EventContent & { notes: string };
 export type EventSummary = EventContent & { id: string; googleCalendar: string | null };
 export type CalendarEvent = EventInput & {
   id: string;
@@ -17,6 +21,7 @@ export type CalendarEvent = EventInput & {
   googleCalendar: string | null;
   googleDescription: string | null;
   googleCancelled: number;
+  repeat?: { seriesId: string; day: number };
 };
 
 export interface EventFields {
@@ -35,20 +40,29 @@ const eventColumns = `
   start_at AS startAt, end_at AS endAt, time_zone AS timeZone, google_calendar_name AS googleCalendar
 `;
 
-export async function listCalendarEvents(db: D1Database, owner: string, first: CalendarDay, end: CalendarDay, zone: string) {
-  const result = await db.prepare(`
-    SELECT ${eventColumns} FROM calendar_events
-    WHERE owner_id = ? AND google_cancelled = 0 AND start_day < ? AND end_day > ?
-    UNION ALL
-    SELECT ${eventColumns} FROM calendar_events
-    WHERE owner_id = ? AND google_cancelled = 0 AND start_at < ? AND end_at > ?
-  `).bind(owner, dayNumber(end), dayNumber(first), owner, startOfDay(end, zone), startOfDay(first, zone))
-    .all<EventSummary>();
-  return result.results;
+export async function listCalendarEvents(
+  db: D1Database, owner: string, first: CalendarDay, end: CalendarDay, zone: string,
+  { source = allSources.source, series }: { source?: CalendarSource; series?: CalendarSeries[] } = {},
+) {
+  const window = calendarDateWindow(first, end, zone);
+  const filter = sourcePredicate(source);
+  const [ordinary, repeats] = await Promise.all([
+    db.prepare(`
+      SELECT ${eventColumns} FROM calendar_events
+      WHERE owner_id = ? AND google_cancelled = 0 AND ${filter.sql} AND start_day < ? AND end_day > ?
+      UNION ALL
+      SELECT ${eventColumns} FROM calendar_events
+      WHERE owner_id = ? AND google_cancelled = 0 AND ${filter.sql} AND start_at < ? AND end_at > ?
+    `).bind(owner, ...filter.values, window.endDay, window.firstDay, owner, ...filter.values, window.endAt, window.firstAt)
+      .all<EventSummary>(),
+    includesNineFold(source) ? series ?? listCalendarSeries(db, owner) : [],
+  ]);
+  return [...ordinary.results, ...repeats.flatMap((repeat) => expandSeries(repeat, window))];
 }
 
 export async function adjacentEventDay(
   db: D1Database, owner: string, boundary: CalendarDay, timeZone: string, direction: "from" | "before",
+  series: CalendarSeries[],
 ) {
   const earlier = direction === "before";
   const day = dayNumber(boundary);
@@ -66,12 +80,25 @@ export async function adjacentEventDay(
     const nearest = earlier ? Math.min(row.timed, instant - 1) : Math.max(row.timed, instant);
     dates.push(dayNumber(localDateTime(nearest, timeZone).toPlainDate()));
   }
+  const window = earlier
+    ? { firstDay: null, endDay: day, firstAt: null, endAt: instant }
+    : { firstDay: day, endDay: null, firstAt: instant, endAt: null };
+  for (const repeat of series) {
+    const adjacent = adjacentSeriesDay(repeat, window, day, timeZone, earlier);
+    if (adjacent !== null) dates.push(adjacent);
+  }
   if (!dates.length) return null;
   const nearest = earlier ? Math.max(...dates) : Math.min(...dates);
   return parseCalendarDay(fromDayNumber(nearest).toString());
 }
 
-export function getCalendarEvent(db: D1Database, owner: string, id: string) {
+export async function getCalendarEvent(db: D1Database, owner: string, id: string) {
+  if (!isUuid(id)) {
+    const key = parseOccurrenceId(id);
+    if (!key) return null;
+    const series = await getCalendarSeries(db, owner, key.seriesId);
+    return series ? seriesOccurrence(series, key.day) : null;
+  }
   return db.prepare(`
     SELECT ${eventColumns}, notes, revision, google_description AS googleDescription, google_cancelled AS googleCancelled
     FROM calendar_events WHERE owner_id = ? AND id = ?

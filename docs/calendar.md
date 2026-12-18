@@ -11,6 +11,22 @@ The month picker and day agenda show events that overlap the selected dates. Tim
 
 An all-day event's **Last day** is inclusive in the editor. D1 stores the range as date-only day numbers with an exclusive end. This keeps dates stable across time zone changes. Native events have stable IDs and an edit revision to protect changes made on another device. Calendar edits require the signed-in account's ownership and app grant. An owner-approved share gives another account a read-only view. [Shared apps](sharing.md)
 
+## Filter and remove events
+
+Choose **Source calendar** and select **Filter**. The month markers and day agenda can show all events, NineFold events, all imported Google events, or a specific imported calendar. The selection follows month and day navigation. Google sources use the stored calendar ID so two calendars with the same name can be filtered independently.
+
+Open **Remove events**, choose a source, and enter either or both dates. Both date endpoints are inclusive. Calendar matches events that overlap the range in the displayed time zone and removes each matching event in full. Leave both dates blank to clear the selected source across all dates. Select **All calendars** with both dates blank to empty the calendar. Review the source and dates before confirming. The confirmation applies once to the signed-in account.
+
+Removing events also removes linked Spoon Planner entries. Date-based removal skips matching occurrences while the rest of the series continues. Clearing a source across all dates removes its matching series. Google keeps the original events. Importing again can create new local copies.
+
+## Repeat an event
+
+In **Add event → Repeat**, choose daily, weekly, monthly, or yearly. Set the interval, choose weekdays for weekly events, or select a date or weekday pattern for monthly events. The series can run indefinitely, through an inclusive date, or for a set number of occurrences including the first. Available intervals and counts are 1 to 999.
+
+Repeating timed appointments use the original local start time and elapsed duration. The start moves forward by the clock change when the local time falls in a daylight saving gap. Dates absent from a month or year are skipped. All-day repeats keep their original number of days.
+
+Open an occurrence to edit the series, remove that occurrence, or remove the whole series. Spoon Planner stores a separate plan for each occurrence date. Editing the series keeps plans and removal exceptions attached to their original occurrence dates.
+
 ## Import from Google
 
 Open **Calendar → Import from Google**, authorize read-only access, choose one or more calendars and the first and last day, then select **Import events**. Both dates are inclusive. Calendar advances one page at a time and shows imported, updated, skipped, and cancelled counts. If a Google request fails temporarily, use **Continue import** to retry the same page. Open **Import from Google** in the same NineFold session to resume an interrupted run.
@@ -38,6 +54,7 @@ Each import reads a snapshot of the selected date range. Reconnect for a later i
 | Record | Purpose |
 | --- | --- |
 | Calendar event | Stable NineFold ID, owner account, title, time or date range, time zone for timed events, optional location and notes, and edit revision. |
+| NineFold series | Event template and recurrence rule. Calendar and Spoon Planner generate occurrences for the dates being viewed and apply stored exclusions. Occurrence plans are stored by series and date. |
 | Google event reference | Owner, Google calendar ID, Google event ID, source update time, cancellation state, and recurring series ID and original start when supplied. |
 | Import run | Owner, initiating NineFold session, selected calendars and date window, page cursor, counts, and status. The cursor and event writes commit in the same D1 batch. |
 
@@ -63,5 +80,7 @@ Positive spoon values represent expenditure and negative values represent recove
 
 - Verify native events and imports on a phone and desktop. Include multi-day all-day events, timed events across daylight saving, recurring instances, and cancellations.
 - Import the same range twice, then change one event in Google and re-import. Confirm each event keeps one local record and keeps its personal notes.
+- Filter two Google calendars with the same display name, clear one source within a date range, and confirm the other source and dates are preserved.
+- Create repeats with each frequency, then verify the date and count limits, linked Spoon Planner entries, and a date-range removal that keeps occurrences outside the range.
 - Interrupt a paged import and resume it. Check expired authorization and rejected callbacks, and verify that another account cannot read the imported data.
 - Measure a representative import on Workers Free and adjust batch size before inviting more users.

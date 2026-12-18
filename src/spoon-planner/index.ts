@@ -3,7 +3,7 @@ import {
   calendarTimeZone, dayNumber, earliestDay, fromDayNumber, localDateTime, parseCalendarDay, todayIn, type CalendarDay,
 } from "../calendar/dates";
 import { adjacentEventDay, getCalendarEvent, listCalendarEvents } from "../calendar/events";
-import { isUuid } from "../ids";
+import { listCalendarSeries } from "../calendar/series-store";
 import type { ModuleRequest } from "../modules";
 import { redirect } from "../pages";
 import type { SharedAppView } from "../sharing/paths";
@@ -16,7 +16,7 @@ const daysPerPage = 7;
 async function openAppointment(context: ModuleRequest, zone: string, day: CalendarDay, id: string, shared?: SharedAppView) {
   const { env: { DB: db }, request, session } = context;
   const ownerId = shared?.ownerId ?? session.userId;
-  const event = isUuid(id) ? await getCalendarEvent(db, ownerId, id) : null;
+  const event = await getCalendarEvent(db, ownerId, id);
   if (!event || event.googleCancelled) return plannerProblem(context, zone, day, "Appointment not found.", 404, shared);
   if (!eventOccursOnDay(event, calendarDayWindow(day, zone))) {
     const start = event.startDay !== null ? fromDayNumber(event.startDay)
@@ -37,7 +37,7 @@ async function openAppointment(context: ModuleRequest, zone: string, day: Calend
       status: 400,
     });
   }
-  if (!await saveSpoonPlan(db, session, event.id, plan)) {
+  if (!await saveSpoonPlan(db, session, event, plan)) {
     return spoonPlanEditor(context, zone, day, event, plan, {
       message: "The appointment or plan changed. Go back and open the appointment again before saving.",
       status: 409,
@@ -58,15 +58,16 @@ export async function handleSpoonPlanner(context: ModuleRequest, shared?: Shared
   if (id !== null) return openAppointment(context, zone, day, id, shared);
   if (request.method === "POST") return plannerProblem(context, zone, day, "Choose an appointment to plan.", 400);
 
+  const series = await listCalendarSeries(db, ownerId);
   const before = parseCalendarDay(query.get("before"));
-  const last = before ? await adjacentEventDay(db, ownerId, before, zone, "before") : null;
+  const last = before ? await adjacentEventDay(db, ownerId, before, zone, "before", series) : null;
   const first = last ? parseCalendarDay(last.subtract({ days: daysPerPage - 1 }).toString())
     ?? parseCalendarDay(earliestDay)! : day;
   const end = last ? last.add({ days: 1 }) : first.add({ days: daysPerPage });
   const [events, earlier, next] = await Promise.all([
-    listCalendarEvents(db, ownerId, first, end, zone),
-    adjacentEventDay(db, ownerId, first, zone, "before"),
-    adjacentEventDay(db, ownerId, end, zone, "from"),
+    listCalendarEvents(db, ownerId, first, end, zone, { series }),
+    adjacentEventDay(db, ownerId, first, zone, "before", series),
+    adjacentEventDay(db, ownerId, end, zone, "from", series),
   ]);
   const days: PlannerDay[] = [];
   const lastOrdinal = dayNumber(end);

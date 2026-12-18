@@ -7,7 +7,10 @@ import {
   dateForLabel, dayNumber, earliestDay, fromDayNumber, latestDay, parseCalendarDay, startOfDay, type CalendarDay,
 } from "./dates";
 import { eventFields, eventLimits, type CalendarEvent, type EventFields, type EventSummary } from "./events";
-import { calendarPath, googleImportPath } from "./paths";
+import { calendarPath, clearCalendarUrl, googleImportPath } from "./paths";
+import { noRepeat, type RepeatFields } from "./repeat";
+import { repeatControls } from "./repeat-fields";
+import { sourceFilter, type CalendarSourceOption } from "./sources";
 
 const monthFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
@@ -17,11 +20,13 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function calendarUrl(day: CalendarDay | string, options?: {
-  event?: string; remove?: boolean; change?: string; shared?: SharedAppView;
+  event?: string; series?: string; remove?: boolean; change?: string; shared?: SharedAppView; source?: string;
 }) {
   const query = new URLSearchParams({ day: day.toString() });
   if (options?.event) query.set("event", options.event);
   if (options?.shared) return sharedAppUrl(options.shared.shareId, query);
+  if (options?.series) query.set("series", options.series);
+  if (options?.source) query.set("source", options.source);
   if (options?.remove) query.set("remove", "1");
   if (options?.change) query.set("change", options.change);
   return `${calendarPath}?${query}`;
@@ -47,7 +52,10 @@ function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string)
   return days;
 }
 
-function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, marked: Set<number>, shared?: SharedAppView) {
+function monthPicker(
+  day: CalendarDay, month: CalendarDay, today: CalendarDay, marked: Set<number>,
+  view: { shared?: SharedAppView; source?: string },
+) {
   const previous = parseCalendarDay(month.subtract({ months: 1 }).toString());
   const next = parseCalendarDay(month.add({ months: 1 }).toString());
   const firstDay = dayNumber(month);
@@ -61,7 +69,7 @@ function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, m
     const isToday = ordinal === todayNumber;
     const hasEvents = marked.has(ordinal);
     const label = `${fullDayFormat.format(date)}${isToday ? ", today" : ""}${hasEvents ? ", has events" : ""}`;
-    return `<li><a href="${escape(calendarUrl(isoDay, { shared }))}#agenda"
+    return `<li><a href="${escape(calendarUrl(isoDay, view))}#agenda"
       class="calendar-day-link${hasEvents ? " has-events" : ""}${isToday ? " is-today" : ""}"
       ${selected ? 'aria-current="date"' : ""} aria-label="${escape(label)}">
       <time datetime="${isoDay}">${index + 1}</time>
@@ -71,9 +79,9 @@ function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, m
     <header class="calendar-month-header">
       <h2 id="calendar-month">${monthFormat.format(dateForLabel(firstDay))}</h2>
       <nav class="calendar-month-nav" aria-label="Calendar navigation">
-        ${previous ? `<a class="calendar-nav-button" href="${escape(calendarUrl(previous, { shared }))}" aria-label="Previous month">‹</a>` : ""}
-        <a class="calendar-nav-button" href="${escape(calendarUrl(today, { shared }))}">Today</a>
-        ${next ? `<a class="calendar-nav-button" href="${escape(calendarUrl(next, { shared }))}" aria-label="Next month">›</a>` : ""}
+        ${previous ? `<a class="calendar-nav-button" href="${escape(calendarUrl(previous, view))}" aria-label="Previous month">‹</a>` : ""}
+        <a class="calendar-nav-button" href="${escape(calendarUrl(today, view))}">Today</a>
+        ${next ? `<a class="calendar-nav-button" href="${escape(calendarUrl(next, view))}" aria-label="Next month">›</a>` : ""}
       </nav>
     </header>
     <div class="calendar-day-grid calendar-weekdays" aria-hidden="true">${weekDays.map((name) => `<span>${name}</span>`).join("")}</div>
@@ -85,13 +93,15 @@ function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, m
 
 export function calendarOverview(
   { session, appearance }: ModuleRequest, day: CalendarDay, today: CalendarDay, timeZone: string,
-  events: EventSummary[], notice: string, shared?: SharedAppView,
+  events: EventSummary[], notice: string,
+  { shared, source = "", sources = [] }: { shared?: SharedAppView; source?: string; sources?: CalendarSourceOption[] } = {},
 ) {
+  const view = { shared, source };
   const month = day.with({ day: 1 });
   const window = calendarDayWindow(day, timeZone);
   const clock = agendaClock(timeZone);
   const agenda = eventsOnDay(events, window)
-    .map((event) => `<li><a class="calendar-event" href="${escape(calendarUrl(day, { event: event.id, shared }))}">
+    .map((event) => `<li><a class="calendar-event" href="${escape(calendarUrl(day, { ...view, event: event.id }))}">
       <span class="calendar-event-time">${escape(agendaTime(event, window, clock))}</span>
       <strong>${escape(event.title)}</strong>
       ${event.location ? `<small>${escape(event.location)}</small>` : ""}
@@ -104,12 +114,25 @@ export function calendarOverview(
         <h1>Calendar</h1>
         ${shared ? "" : `<div class="app-actions">
           <a class="secondary-link" href="${googleImportPath}?day=${day}">Import from Google</a>
-          <a class="action" href="${escape(calendarUrl(day, { event: "new" }))}">Add event</a>
+          <a class="action" href="${escape(calendarUrl(day, { event: "new", source }))}">Add event</a>
         </div>`}
       </header>
       ${notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : ""}
+      ${shared ? "" : `<div class="panel calendar-tools">
+        <form class="calendar-source-filter" method="get" action="${calendarPath}">
+          <input type="hidden" name="day" value="${day}">
+          <div>
+            <label for="calendar-source">Source calendar</label>
+            <select id="calendar-source" name="source">
+              ${sources.map((option) => `<option value="${escape(option.value)}"${option.value === source ? " selected" : ""}>${escape(option.label)}</option>`).join("")}
+            </select>
+          </div>
+          <button type="submit" class="secondary">Filter</button>
+        </form>
+        <a class="secondary-link calendar-remove" href="${escape(clearCalendarUrl(day.toString(), source))}">Remove events</a>
+      </div>`}
       <div class="calendar-layout">
-        ${monthPicker(day, month, today, eventDays(month, events, timeZone), shared)}
+        ${monthPicker(day, month, today, eventDays(month, events, timeZone), view)}
         <section class="panel calendar-agenda" id="agenda" aria-labelledby="calendar-agenda-title">
           <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(window.ordinal))}</time></h2>
           <p class="calendar-zone">${escape(timeZone)}</p>
@@ -145,10 +168,11 @@ export function sharedCalendarEvent(
 }
 
 export function googleEventDetails(
-  { session, appearance }: ModuleRequest, day: CalendarDay, event: CalendarEvent, notes = event.notes, error = "",
+  { session, appearance, request }: ModuleRequest, day: CalendarDay, event: CalendarEvent, notes = event.notes, error = "",
 ) {
   const when = eventDateRange(day, event);
-  const back = escape(calendarUrl(day));
+  const source = sourceFilter(request);
+  const back = escape(calendarUrl(day, { source }));
   return page(event.title, `
     <a class="back-link" href="${back}">← Calendar</a>
     <section class="panel calendar-editor google-event-details">
@@ -168,20 +192,44 @@ export function googleEventDetails(
         <div class="app-actions">
           <button type="submit">Save notes</button>
           <a class="secondary-link" href="${back}">Back to Calendar</a>
-          <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: event.id, remove: true }))}">Remove event</a>
+          <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: event.id, remove: true, source }))}">Remove event</a>
         </div>
       </form>
     </section>
   `, { session, appearance, path: calendarPath, status: error ? 400 : 200 });
 }
 
-export function eventEditor(
-  { session, appearance }: ModuleRequest, day: CalendarDay, deviceZone: string,
-  id: string, fields: EventFields, event?: CalendarEvent, error = "",
+export function recurringEventDetails(
+  { session, appearance, request }: ModuleRequest, day: CalendarDay, event: CalendarEvent, series: string,
 ) {
-  const title = event ? "Edit event" : "Add event";
+  const source = sourceFilter(request);
+  return page(event.title, `
+    <a class="back-link" href="${escape(calendarUrl(day, { source }))}">← Calendar</a>
+    <section class="panel calendar-editor">
+      <h1>${escape(event.title)}</h1>
+      <p>${escape(eventDateRange(day, event))}</p>
+      ${event.location ? `<p>${escape(event.location)}</p>` : ""}
+      ${event.notes ? `<p class="calendar-source-description">${escape(event.notes)}</p>` : ""}
+      <div class="app-actions">
+        <a class="action" href="${escape(calendarUrl(day, { series, source }))}">Edit series</a>
+        <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: event.id, source, remove: true }))}">Remove this occurrence</a>
+        <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { series, source, remove: true }))}">Remove series</a>
+      </div>
+    </section>
+  `, { session, appearance, path: calendarPath });
+}
+
+export function eventEditor(
+  { session, appearance, request }: ModuleRequest, day: CalendarDay, deviceZone: string,
+  id: string, fields: EventFields, event?: CalendarEvent, error = "",
+  repeating?: { fields: RepeatFields; editSeries?: boolean },
+) {
+  const editSeries = repeating?.editSeries === true;
+  const title = editSeries ? "Edit series" : event ? "Edit event" : "Add event";
+  const operation = editSeries ? "update-series" : event ? "update" : "create";
   const timeZone = event?.timeZone ?? deviceZone;
-  const back = escape(calendarUrl(day));
+  const source = sourceFilter(request);
+  const back = escape(calendarUrl(day, { source }));
   const dateBounds = `min="${earliestDay}" max="${latestDay}"`;
   return page(title, `
     <div ${error ? "" : `data-calendar-time-zone="${escape(deviceZone)}"`}>
@@ -189,7 +237,7 @@ export function eventEditor(
       <h1>${title}</h1>
       <form class="panel calendar-editor" method="post" action="${back}">
         ${error ? `<p class="form-error" role="alert">${escape(error)}</p>` : ""}
-        <input type="hidden" name="operation" value="${event ? "update" : "create"}">
+        <input type="hidden" name="operation" value="${operation}">
         <input type="hidden" name="id" value="${escape(id)}">
         <input type="hidden" name="time-zone" value="${escape(timeZone)}">
         ${event ? `<input type="hidden" name="revision" value="${event.revision}">` : ""}
@@ -217,43 +265,53 @@ export function eventEditor(
             <input id="event-end-time" name="end-time" type="time" value="${escape(fields.endTime.slice(0, 5))}">
           </div>
         </div>
+        ${!event || editSeries ? repeatControls(repeating?.fields ?? noRepeat, editSeries) : ""}
         <label for="event-location">Location</label>
         <input id="event-location" name="location" type="text" maxlength="${eventLimits.location}"
           value="${escape(fields.location.slice(0, eventLimits.location))}">
         <label for="event-notes">Notes</label>
         <textarea id="event-notes" name="notes" rows="4" maxlength="${eventLimits.notes}">${escape(fields.notes.slice(0, eventLimits.notes))}</textarea>
         <div class="app-actions">
-          <button type="submit">Save event</button>
+          <button type="submit">${editSeries ? "Save series" : "Save event"}</button>
           <a class="secondary-link" href="${back}">Cancel</a>
-          ${event ? `<a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: id, remove: true }))}">Remove event</a>` : ""}
+          ${event ? `<a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, {
+            ...(editSeries ? { series: id } : { event: id }), remove: true, source,
+          }))}">${editSeries ? "Remove series" : "Remove event"}</a>` : ""}
         </div>
       </form>
     </div>
   `, { session, appearance, path: calendarPath, status: error ? 400 : 200 });
 }
 
-export function confirmEventRemoval({ session, appearance }: ModuleRequest, day: CalendarDay, event: CalendarEvent) {
-  return page("Remove event", `
-    <a class="back-link" href="${escape(calendarUrl(day))}">← Calendar</a>
-    <h1>Remove event</h1>
-    <form class="panel calendar-editor" method="post" action="${escape(calendarUrl(day))}">
-      <p>Remove <strong>${escape(event.title)}</strong> from your calendar?</p>
-      <input type="hidden" name="operation" value="remove">
+export function confirmEventRemoval(
+  { session, appearance, request }: ModuleRequest, day: CalendarDay, event: CalendarEvent, entireSeries = false,
+) {
+  const source = sourceFilter(request);
+  const back = escape(calendarUrl(day, { source }));
+  const title = entireSeries ? "Remove series" : event.repeat ? "Remove this occurrence" : "Remove event";
+  const operation = entireSeries ? "remove-series" : event.repeat ? "remove-occurrence" : "remove";
+  return page(title, `
+    <a class="back-link" href="${back}">← Calendar</a>
+    <h1>${title}</h1>
+    <form class="panel calendar-editor" method="post" action="${back}">
+      <p>${entireSeries ? "Remove every occurrence of" : "Remove"} <strong>${escape(event.title)}</strong> from your calendar?</p>
+      ${entireSeries || event.repeat ? "<p>This also removes any linked Spoon Planner entries.</p>" : ""}
+      <input type="hidden" name="operation" value="${operation}">
       <input type="hidden" name="id" value="${escape(event.id)}">
       <input type="hidden" name="revision" value="${event.revision}">
       <div class="app-actions">
-        <button type="submit" class="calendar-remove-button">Remove event</button>
-        <a class="secondary-link" href="${escape(calendarUrl(day, { event: event.id }))}">Cancel</a>
+        <button type="submit" class="calendar-remove-button">${title}</button>
+        <a class="secondary-link" href="${escape(calendarUrl(day, { ...(entireSeries ? { series: event.id } : { event: event.id }), source }))}">Cancel</a>
       </div>
     </form>
   `, { session, appearance, path: calendarPath });
 }
 
 export function calendarProblem(
-  { session, appearance }: ModuleRequest, day: CalendarDay, message: string, status: number, shared?: SharedAppView,
+  { session, appearance, request }: ModuleRequest, day: CalendarDay, message: string, status: number, shared?: SharedAppView,
 ) {
   return page("Calendar", `
-    <a class="back-link" href="${escape(calendarUrl(day, { shared }))}">← Calendar</a>
+    <a class="back-link" href="${escape(calendarUrl(day, { shared, source: sourceFilter(request) }))}">← Calendar</a>
     <h1>Calendar</h1>
     <p class="panel" role="alert">${escape(message)}</p>
   `, { session, appearance, path: shared ? sharedAppViewPath : calendarPath, status });
