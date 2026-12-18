@@ -15,9 +15,11 @@ An all-day event's **Last day** is inclusive in the editor. D1 stores the range 
 
 Choose **Source calendar** and select **Filter**. The month markers and day agenda can show all events, NineFold events, all imported Google events, or a specific imported calendar. The selection follows month and day navigation. Google sources use the stored calendar ID so two calendars with the same name can be filtered independently.
 
-Open **Remove events**, choose a source, and enter either or both dates. Both date endpoints are inclusive. Calendar matches events that overlap the range in the displayed time zone and removes each matching event in full. Leave both dates blank to clear the selected source across all dates. Select **All calendars** with both dates blank to empty the calendar. Review the source and dates before confirming. The confirmation applies once to the signed-in account.
+Open **Remove events**, choose a source and type, and enter either or both dates. Both date endpoints are inclusive. Calendar matches events that overlap the range in the displayed time zone and removes each matching event in full. Leave both dates blank to apply your filters across all dates. Select **All calendars** and **All appointments** with both dates blank to empty the calendar. Review the filters before confirming. The confirmation applies once to the signed-in account.
 
-Removing events also removes linked Spoon Planner entries. Date-based removal skips matching occurrences while the rest of the series continues. Clearing a source across all dates removes its matching series. Google keeps the original events. Importing again can create new local copies.
+Choose **Type → Exclude appointments with a spoon value** to protect appointments with a saved Spoon Planner value, including zero. The filter applies to each occurrence of a repeating series individually and works with the source and date filters.
+
+Removing events also removes linked Spoon Planner entries. Date-based removal skips matching occurrences while the rest of the series continues. Clearing a source across all dates with **All appointments** removes its matching series. Google keeps the original events. Importing again can create new local copies.
 
 ## Repeat an event
 

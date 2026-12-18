@@ -1,6 +1,6 @@
 import type { Session } from "../auth";
 import { calendarDateWindow, parseCalendarDay } from "./dates";
-import { exclusionForWindow } from "./series";
+import { exclusionsForWindow } from "./series";
 import { listCalendarSeries } from "./series-store";
 import { includesNineFold, sourcePredicate, type CalendarSource } from "./sources";
 
@@ -8,6 +8,7 @@ export interface ClearSelection {
   source: string;
   firstDay: string;
   lastDay: string;
+  excludePlanned: boolean;
 }
 
 export interface ClearCriteria extends ClearSelection {
@@ -42,20 +43,32 @@ export async function calendarImportIsActive(db: D1Database, owner: string) {
   return await db.prepare(activeImport).bind(owner).first() !== null;
 }
 
+async function plannedOccurrences(db: D1Database, owner: string) {
+  const { results } = await db.prepare(`
+    SELECT series_id AS id, json_group_array(occurrence_day) AS days
+    FROM calendar_series_plans WHERE owner_id = ? GROUP BY series_id
+  `).bind(owner).all<{ id: string; days: string }>();
+  return new Map(results.map(({ id, days }) => [id, JSON.parse(days) as number[]]));
+}
+
 export async function commitCalendarClear(db: D1Database, session: Session, id: string, criteria: ClearCriteria) {
   const owner = session.userId;
   const claim = crypto.randomUUID();
   const native = includesNineFold(criteria.calendar);
+  const excludePlanned = criteria.excludePlanned === true;
   const first = parseCalendarDay(criteria.firstDay);
   const last = parseCalendarDay(criteria.lastDay);
   const window = calendarDateWindow(first, last?.add({ days: 1 }) ?? null, criteria.timeZone);
   const dated = first !== null || last !== null;
-  const series = native && dated ? await listCalendarSeries(db, owner) : [];
-  const exclusions = series.flatMap((item) => {
-    const days = exclusionForWindow(item, window);
-    return days ? [{ id: item.id, ...days }] : [];
-  });
-  const currentSeries = native && dated ? `
+  const inspectSeries = native && (dated || excludePlanned);
+  const [series, planned] = await Promise.all([
+    inspectSeries ? listCalendarSeries(db, owner) : [],
+    inspectSeries && excludePlanned ? plannedOccurrences(db, owner) : null,
+  ]);
+  const exclusions = series.flatMap((item) =>
+    exclusionsForWindow(item, window, planned?.get(item.id)).map((days) => ({ id: item.id, ...days })));
+  const ranges = JSON.stringify(exclusions);
+  const currentSeries = inspectSeries ? `
     AND (SELECT COUNT(*) FROM calendar_series WHERE owner_id = ?) = ?
     AND NOT EXISTS (
       SELECT id, revision FROM calendar_series WHERE owner_id = ?
@@ -64,6 +77,16 @@ export async function commitCalendarClear(db: D1Database, session: Session, id: 
   ` : "";
   const checkSeries = currentSeries
     ? [owner, series.length, owner, JSON.stringify(series.map(({ id, revision }) => ({ id, revision })))] : [];
+  // A plan saved while the ranges were being calculated must be considered before clearing.
+  const checkPlanned = excludePlanned && exclusions.length ? `
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(?) range JOIN calendar_series_plans plan
+      ON plan.series_id = json_extract(range.value, '$.id')
+        AND plan.occurrence_day >= json_extract(range.value, '$.first')
+        AND plan.occurrence_day < json_extract(range.value, '$.end')
+      WHERE plan.owner_id = ?
+    )
+  ` : "";
   const mayClearGoogle = criteria.calendar.kind !== "native";
   const guard = "EXISTS (SELECT 1 FROM calendar_clear_requests WHERE owner_id = ? AND id = ? AND claim = ?)";
   const guardValues = [owner, id, claim];
@@ -80,7 +103,9 @@ export async function commitCalendarClear(db: D1Database, session: Session, id: 
       )
       ${mayClearGoogle ? `AND NOT EXISTS (${activeImport})` : ""}
       ${currentSeries}
-    `).bind(claim, owner, session.sessionHash, id, owner, session.sessionHash, ...(mayClearGoogle ? [owner] : []), ...checkSeries),
+      ${checkPlanned}
+    `).bind(claim, owner, session.sessionHash, id, owner, session.sessionHash,
+      ...(mayClearGoogle ? [owner] : []), ...checkSeries, ...(checkPlanned ? [ranges, owner] : [])),
     db.prepare(`
       DELETE FROM calendar_events
       WHERE owner_id = ? AND ${filter.sql} AND ${guard}
@@ -90,32 +115,41 @@ export async function commitCalendarClear(db: D1Database, session: Session, id: 
         (start_at IS NOT NULL AND (? IS NULL OR end_at > ?) AND (? IS NULL OR start_at < ?)
           AND (? IS NULL OR ? IS NULL OR ? < ?))
       )
+      ${excludePlanned ? `AND NOT EXISTS (
+        SELECT 1 FROM spoon_plans plan WHERE plan.owner_id = calendar_events.owner_id AND plan.event_id = calendar_events.id
+      )` : ""}
     `).bind(owner, ...filter.values, ...guardValues,
       window.firstDay, window.firstDay, window.endDay, window.endDay,
       window.firstAt, window.firstAt, window.endAt, window.endAt, window.firstAt, window.endAt, window.firstAt, window.endAt),
   ];
   if (native && !dated) {
-    instructions.push(db.prepare(`DELETE FROM calendar_series WHERE owner_id = ? AND ${guard}`).bind(owner, ...guardValues));
-  } else if (exclusions.length) {
-    const ranges = JSON.stringify(exclusions);
-    instructions.push(
-      db.prepare(`
-        INSERT INTO calendar_series_exclusions (owner_id, series_id, first_day, end_day)
-        SELECT ?, json_extract(value, '$.id'), json_extract(value, '$.first'), json_extract(value, '$.end')
-        FROM json_each(?) WHERE ${guard}
-        ON CONFLICT(owner_id, series_id, first_day, end_day) DO NOTHING
-      `).bind(owner, ranges, ...guardValues),
-      db.prepare(`
+    instructions.push(db.prepare(`
+      DELETE FROM calendar_series WHERE owner_id = ? AND ${guard}
+      ${excludePlanned ? `AND NOT EXISTS (
+        SELECT 1 FROM calendar_series_plans plan WHERE plan.owner_id = calendar_series.owner_id AND plan.series_id = calendar_series.id
+      )` : ""}
+    `).bind(owner, ...guardValues));
+  }
+  if (exclusions.length) {
+    instructions.push(db.prepare(`
+      INSERT INTO calendar_series_exclusions (owner_id, series_id, first_day, end_day)
+      SELECT series.owner_id, series.id, json_extract(range.value, '$.first'), json_extract(range.value, '$.end')
+      FROM json_each(?) range JOIN calendar_series series ON series.id = json_extract(range.value, '$.id')
+      WHERE series.owner_id = ? AND ${guard}
+      ON CONFLICT(owner_id, series_id, first_day, end_day) DO NOTHING
+    `).bind(ranges, owner, ...guardValues));
+    if (!excludePlanned) {
+      instructions.push(db.prepare(`
         DELETE FROM calendar_series_plans WHERE owner_id = ? AND ${guard} AND EXISTS (
           SELECT 1 FROM json_each(?) range WHERE series_id = json_extract(range.value, '$.id')
           AND occurrence_day >= json_extract(range.value, '$.first') AND occurrence_day < json_extract(range.value, '$.end')
         )
-      `).bind(owner, ...guardValues, ranges),
-    );
+      `).bind(owner, ...guardValues, ranges));
+    }
   }
   instructions.push(db.prepare("DELETE FROM calendar_clear_requests WHERE owner_id = ? AND id = ? AND claim = ?").bind(...guardValues));
-  const [claimed, events, repeats] = await db.batch(instructions);
+  const [claimed, ...changes] = await db.batch(instructions);
   if (!claimed.meta.changes) return "changed";
-  const removedSeries = native && !dated ? repeats.meta.changes : 0;
-  return events.meta.changes + removedSeries + exclusions.length > 0 ? "cleared" : "empty";
+  changes.pop();
+  return changes.some((result) => result.meta.changes > 0) ? "cleared" : "empty";
 }

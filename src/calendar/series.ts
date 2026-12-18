@@ -93,17 +93,22 @@ function matchingSlots(
   };
 }
 
-function* availableSlots(series: CalendarSeries, anchor: number, days: DayRange, reverse = false) {
+function availableRanges(days: DayRange, exclusions: DayRange[]) {
   // Subtract whole ranges so skipping years does not require walking each occurrence.
   const available: DayRange[] = [];
   let first = days.first;
-  for (const skip of series.exclusions) {
+  for (const skip of exclusions) {
     if (skip.end <= first) continue;
     if (skip.first >= days.end) break;
     if (first < skip.first) available.push({ first, end: skip.first });
     first = skip.end;
   }
   if (first < days.end) available.push({ first, end: days.end });
+  return available;
+}
+
+function* availableSlots(series: CalendarSeries, anchor: number, days: DayRange, reverse = false) {
+  const available = availableRanges(days, series.exclusions);
   if (reverse) available.reverse();
   for (const range of available) yield* repeatSlots(anchor, series.rule, range.first, range.end, reverse);
 }
@@ -131,10 +136,16 @@ export function expandSeries(series: CalendarSeries, window: CalendarDateWindow)
   return Array.from(availableSlots(series, schedule.anchor, range), (day) => occurrence(series, schedule, day));
 }
 
-export function exclusionForWindow(series: CalendarSeries, window: CalendarDateWindow) {
+export function exclusionsForWindow(series: CalendarSeries, window: CalendarDateWindow, protectedDays: number[] = []) {
   const schedule = seriesSchedule(series);
   const range = matchingSlots(series, schedule, window);
-  return availableSlots(series, schedule.anchor, range).next().done ? null : range;
+  if (!protectedDays.length) {
+    return availableSlots(series, schedule.anchor, range).next().done ? [] : [range];
+  }
+  const exclusions = [...series.exclusions, ...protectedDays.map((day) => ({ first: day, end: day + 1 }))]
+    .sort((a, b) => a.first - b.first);
+  return availableRanges(range, exclusions)
+    .filter(({ first, end }) => !repeatSlots(schedule.anchor, series.rule, first, end).next().done);
 }
 
 export function adjacentSeriesDay(
