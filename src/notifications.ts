@@ -1,4 +1,5 @@
 import { isUuid } from "./ids";
+import type { ShareStatus } from "./sharing/store";
 
 export interface InboxNotification {
   id: string;
@@ -6,6 +7,10 @@ export interface InboxNotification {
   message: string;
   sentAt: number;
   readAt: number | null;
+  shareId: string | null;
+  shareApp: string | null;
+  shareViewer: string | null;
+  shareStatus: ShareStatus | null;
 }
 
 interface NotificationDraft {
@@ -63,8 +68,10 @@ export async function sendNotification(db: D1Database, sender: string, draft: No
 
 export async function listNotifications(db: D1Database, accountId: string) {
   const result = await db.prepare(`
-    SELECT n.id, n.title, n.message, n.sent_at AS sentAt, r.read_at AS readAt
+    SELECT n.id, n.title, n.message, n.sent_at AS sentAt, r.read_at AS readAt,
+      share.id AS shareId, share.app_key AS shareApp, share.viewer_id AS shareViewer, share.status AS shareStatus
     FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id
+    LEFT JOIN app_share_requests share ON share.id = n.share_request_id AND share.owner_id = r.account_id
     WHERE r.account_id = ? AND r.dismissed_at IS NULL
     ORDER BY n.sent_at DESC, n.rowid DESC
   `).bind(accountId).all<InboxNotification>();

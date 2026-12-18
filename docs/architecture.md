@@ -40,7 +40,7 @@ Register feature modules in TypeScript at Worker startup. A module contributes a
 
 For modules that store personal records, use the account's stable ID as the owner. Derive the owner from the signed-in account on writes and constrain every read, update, and delete by owner on the server. Use the same ownership checks for administrators when they use feature modules.
 
-Keep data access inside each module. This leaves an extension point for a future module to introduce an explicit dataset ID, membership records, and read or write permissions. A module that adds sharing supplies and tests those rules. The initial storage model covers personal records, with shared tables, membership UI, and collaboration deferred until a module needs them.
+Keep data access inside each module. Shared apps grants a viewer read-only access to a specific owner's app after that owner approves a request. Modules register a read-only view and describe which data the approval covers. The owner's consent and app grant are checked at the shared route before it reads the owner's records. Future shared datasets can introduce explicit dataset IDs and membership rules. [Shared apps](sharing.md)
 
 ## Development and deployment
 

@@ -26,6 +26,10 @@ Each account has a private calendar. Use **Import from Google** to connect Googl
 
 Grant **Spoon Planner** under **Administration → Manage app access**. Open it from the **App store** or a Home shortcut. Scroll through appointment days, then open an appointment to save your anticipatory mood, planned spoon value, and optional note. Positive spoon values are expenditure and negative values are recovery. [Spoon Planner](docs/spoon-planner.md)
 
+## Use Shared apps
+
+Grant **Shared apps** in Administration. Enter another person's Account ID and select an app to request read-only access. The owner responds from their Dashboard and can manage requests, access, and blocks under **Account → Manage sharing**. Approved views appear in **Shared apps**. [Shared apps](docs/sharing.md)
+
 ## Run locally
 
 Use Node.js 22 or newer and a browser with passkey support.
@@ -47,7 +51,7 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
 
 1. In Workers & Pages, open `ninefoldcodexnet`. Wrangler binds `DB` to the existing `ninefoldcodex` D1 database. Use the Cloudflare account that owns both resources.
 2. Verify that **Domains & Routes** lists the custom domain `ninefoldcodex.nl`. The production `APP_ORIGIN` in `wrangler.jsonc` is `https://ninefoldcodex.nl`. Use that address to enroll passkeys and sign in. Owner setup and passkey sign-in require no runtime authentication secrets.
-3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. Migration `0004_account_app_access.sql` grants Hello World to accounts that already exist. Migration `0005_account_profiles_and_notifications.sql` adds display names and notification delivery. Migration `0006_calendar_events.sql` adds private Calendar storage. Migration `0007_google_calendar_import.sql` adds Google event references and import progress. Migration `0008_spoon_planner.sql` adds private plans linked to appointments. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
+3. From an authenticated Wrangler terminal, apply the D1 migrations before deploying. Migration `0004_account_app_access.sql` grants Hello World to accounts that already exist. Migration `0005_account_profiles_and_notifications.sql` adds display names and notification delivery. Migration `0006_calendar_events.sql` adds private Calendar storage. Migration `0007_google_calendar_import.sql` adds Google event references and import progress. Migration `0008_spoon_planner.sql` adds private plans linked to appointments. Migration `0009_app_sharing.sql` adds read-only access requests and blocks. For Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. For a manual deploy, run `npm run assets` before `npx wrangler deploy`.
 
    ```sh
    npx wrangler d1 migrations apply DB --remote

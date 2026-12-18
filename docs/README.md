@@ -21,6 +21,7 @@ Administrators share invitation links directly. Verified email addresses and aut
 - [User experience](user-experience.md) covers screens, navigation, and how the layouts adapt across devices.
 - [Calendar and Google import](calendar.md) describes the Calendar app and how the discovery plan can inform future apps.
 - [Spoon Planner](spoon-planner.md) covers the agenda and private plans linked to appointments.
+- [Shared apps](sharing.md) covers access requests, read-only views, and sharing controls.
 
 The [archived discovery plan](<Project discovery plan.docx.old>) records an earlier direction.
 

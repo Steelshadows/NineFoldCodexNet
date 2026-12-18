@@ -1,8 +1,10 @@
 import type { Env, Role, Session } from "./auth";
-import { handleCalendar } from "./calendar";
+import { handleCalendar, readSharedCalendar } from "./calendar";
 import { calendarKey, googleCallbackPath, googleImportPath } from "./calendar/paths";
 import type { Appearance } from "./preferences";
-import { handleSpoonPlanner } from "./spoon-planner";
+import { handleSharedApps } from "./sharing";
+import { sharedAppsKey, sharedAppViewPath, type SharedAppView } from "./sharing/paths";
+import { handleSpoonPlanner, readSharedSpoonPlanner } from "./spoon-planner";
 import { spoonPlannerKey } from "./spoon-planner/pages";
 
 export interface ModuleRequest {
@@ -13,11 +15,17 @@ export interface ModuleRequest {
   appearance: Appearance;
 }
 
+interface ReadOnlyApp {
+  scope: string;
+  open: (context: ModuleRequest, view: SharedAppView) => Promise<Response>;
+}
+
 export type FeatureModule = {
   key: string;
   title: string;
   description: string;
   role?: Role;
+  readOnly?: ReadOnlyApp;
 } & ({ render: () => string } | {
   handle: (context: ModuleRequest) => Promise<Response>;
   routes?: readonly { path: string; form?: boolean }[];
@@ -36,12 +44,27 @@ export const modules: readonly FeatureModule[] = [
     description: "Plan your days with a private agenda for appointments and all-day events.",
     handle: handleCalendar,
     routes: [{ path: googleImportPath, form: true }, { path: googleCallbackPath }],
+    readOnly: {
+      scope: "appointment details, Calendar notes, and imported event descriptions",
+      open: readSharedCalendar,
+    },
   },
   {
     key: spoonPlannerKey,
     title: "Spoon Planner",
     description: "See your appointments and plan how much energy they may take or restore.",
     handle: handleSpoonPlanner,
+    readOnly: {
+      scope: "appointment summaries, anticipated moods, spoon estimates, and plan notes",
+      open: readSharedSpoonPlanner,
+    },
+  },
+  {
+    key: sharedAppsKey,
+    title: "Shared apps",
+    description: "Request permission to open another account’s apps in read-only mode.",
+    handle: handleSharedApps,
+    routes: [{ path: sharedAppViewPath }],
   },
 ];
 
@@ -55,4 +78,10 @@ export function appStorePath(module: FeatureModule) {
 
 export function modulesForRole(role: Role) {
   return modules.filter((module) => !module.role || module.role === role);
+}
+
+export type ShareableModule = FeatureModule & { readOnly: ReadOnlyApp };
+
+export function shareableModules() {
+  return modules.filter((module): module is ShareableModule => module.readOnly !== undefined);
 }

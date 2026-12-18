@@ -3,8 +3,9 @@ import type { Session } from "./auth";
 import { notificationMessageLength, notificationTitleLength, type InboxNotification } from "./notifications";
 import { escape, page } from "./pages";
 import type { Appearance } from "./preferences";
+import { shareRequestActions, shareStatusLabel } from "./sharing/pages";
 
-export function dashboard(session: Session, appearance: Appearance, notifications: readonly InboxNotification[]) {
+export function dashboard(session: Session, appearance: Appearance, notifications: readonly InboxNotification[], notice = "") {
   const hasUnreadNotifications = notifications.some(({ readAt }) => readAt === null) ? 1 : 0;
   const cards = notifications.map((notice) => {
     const unread = notice.readAt === null;
@@ -16,6 +17,9 @@ export function dashboard(session: Session, appearance: Appearance, notification
       </div>
       <h3 id="notification-${escape(notice.id)}">${escape(notice.title)}</h3>
       <p class="notification-message">${escape(notice.message)}</p>
+      ${notice.shareStatus === "pending" && notice.shareApp && notice.shareViewer
+        ? `<div class="notification-share">${shareRequestActions(notice.shareApp, notice.shareViewer, notice.id, "dashboard")}</div>`
+        : notice.shareStatus ? `<p class="saved-status">${shareStatusLabel(notice.shareStatus)}</p>` : ""}
       <form method="post" action="/dashboard" class="app-actions">
         <input type="hidden" name="notification" value="${escape(notice.id)}">
         ${unread ? `<button type="submit" class="secondary" name="action" value="read"
@@ -27,6 +31,7 @@ export function dashboard(session: Session, appearance: Appearance, notification
   }).join("");
   return page("Dashboard", `
     <h1>Dashboard</h1>
+    ${notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : ""}
     <section class="dashboard-notifications" id="notifications" aria-labelledby="notifications-title">
       <h2 id="notifications-title">Notifications</h2>
       ${cards ? `<ul class="notification-list">${cards}</ul>` : '<p class="panel">No notifications.</p>'}

@@ -6,9 +6,10 @@ import {
   createCalendarEvent, deleteCalendarEvent, eventFields, getCalendarEvent, listCalendarEvents,
   readEventFields, saveGoogleEventNotes, updateCalendarEvent, validCalendarNotes, validateEvent,
 } from "./events";
-import { calendarOverview, calendarProblem, calendarUrl, confirmEventRemoval, eventEditor, googleEventDetails } from "./pages";
+import { calendarOverview, calendarProblem, calendarUrl, confirmEventRemoval, eventEditor, googleEventDetails, sharedCalendarEvent } from "./pages";
 import { handleGoogleImport } from "./google-import";
 import { calendarPath } from "./paths";
+import type { SharedAppView } from "../sharing/paths";
 
 async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: string) {
   const { request, env: { DB: db }, session: { userId } } = context;
@@ -57,30 +58,42 @@ async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: s
   return redirect(calendarUrl(parseCalendarDay(eventDay.toString()) ?? day, { change: current ? "saved" : "added" }));
 }
 
-export async function handleCalendar(context: ModuleRequest) {
-  const { request, env: { DB: db }, session: { userId } } = context;
-  const url = new URL(request.url);
-  if (url.pathname !== calendarPath) return handleGoogleImport(context, url);
-  const query = url.searchParams;
+async function readCalendar(context: ModuleRequest, query: URLSearchParams, shared?: SharedAppView) {
+  const { request, env: { DB: db }, session } = context;
+  const ownerId = shared?.ownerId ?? session.userId;
   const timeZone = calendarTimeZone(request);
   const today = todayIn(timeZone);
   const day = parseCalendarDay(query.get("day")) ?? today;
-  if (request.method === "POST") return saveEvent(context, day, timeZone);
-
   const id = query.get("event");
-  if (id === "new") return eventEditor(context, day, timeZone, crypto.randomUUID(), eventFields(day));
+  if (!shared && id === "new") return eventEditor(context, day, timeZone, crypto.randomUUID(), eventFields(day));
   if (id !== null) {
-    const event = isUuid(id) ? await getCalendarEvent(db, userId, id) : null;
-    if (!event) return calendarProblem(context, day, "Event not found.", 404);
+    const event = isUuid(id) ? await getCalendarEvent(db, ownerId, id) : null;
+    if (!event) return calendarProblem(context, day, "Event not found.", 404, shared);
+    if (shared) return sharedCalendarEvent(context, day, event, shared);
     if (query.get("remove") === "1") return confirmEventRemoval(context, day, event);
     if (event.googleCalendar) return googleEventDetails(context, day, event);
     return eventEditor(context, day, timeZone, event.id, eventFields(day, event), event);
   }
 
   const month = day.with({ day: 1 });
-  const events = await listCalendarEvents(db, userId, month, month.add({ months: 1 }), timeZone);
-  const change = query.get("change");
+  const events = await listCalendarEvents(db, ownerId, month, month.add({ months: 1 }), timeZone);
+  const change = shared ? null : query.get("change");
   const notice = change === "added" ? "Event added." : change === "saved" ? "Event saved."
     : change === "removed" ? "Event removed." : "";
-  return calendarOverview(context, day, today, timeZone, events, notice);
+  return calendarOverview(context, day, today, timeZone, events, notice, shared);
+}
+
+export function readSharedCalendar(context: ModuleRequest, shared: SharedAppView) {
+  return readCalendar(context, new URL(context.request.url).searchParams, shared);
+}
+
+export async function handleCalendar(context: ModuleRequest) {
+  const { request } = context;
+  const url = new URL(request.url);
+  if (url.pathname !== calendarPath) return handleGoogleImport(context, url);
+  if (request.method === "POST") {
+    const zone = calendarTimeZone(request);
+    return saveEvent(context, parseCalendarDay(url.searchParams.get("day")) ?? todayIn(zone), zone);
+  }
+  return readCalendar(context, url.searchParams);
 }

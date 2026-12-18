@@ -14,6 +14,10 @@ import {
   saveAppearance, saveHomeLayout,
   type Appearance, type Preferences,
 } from "./preferences";
+import { handleManageSharing } from "./sharing";
+import { sharingNotice } from "./sharing/pages";
+import { manageSharingPath } from "./sharing/paths";
+import { decideAppShare, isShareDecision, notificationShareRequest } from "./sharing/store";
 
 const moduleRoutes = modules.flatMap((module) => {
   const form = "handle" in module;
@@ -28,11 +32,11 @@ const appAccessPath = "/admin/app-access";
 const adminNotificationsPath = "/admin/notifications";
 const layoutPath = "/preferences/home";
 const pagePaths = new Set([
-  "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath, adminNotificationsPath,
+  "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath, adminNotificationsPath, manageSharingPath,
   ...appRoutes.keys(), ...storeRoutes.keys(),
 ]);
 const moduleForms = moduleRoutes.filter(({ form }) => form).map(({ path }) => path);
-const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath,
+const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath, manageSharingPath,
   ...storeRoutes.keys(), ...moduleForms]);
 const invalidDisplayName = `Enter a display name between 1 and ${displayNameLength} characters on one line.`;
 
@@ -150,6 +154,11 @@ async function route(request: Request, env: Env, origin: URL) {
       const form = await request.formData();
       const id = form.get("notification");
       const action = form.get("action");
+      if (isUuid(id) && isShareDecision(action)) {
+        const requestId = await notificationShareRequest(env.DB, session.userId, id);
+        const result = requestId ? await decideAppShare(env.DB, session, requestId, action) : "handled";
+        return redirect(`/dashboard?sharing=${result}#notifications`);
+      }
       if (!isUuid(id) || (action !== "read" && action !== "dismiss")) {
         return new Response("Choose a notification and an action.", { status: 400 });
       }
@@ -160,7 +169,11 @@ async function route(request: Request, env: Env, origin: URL) {
       getAppearance(env.DB, session.userId),
       listNotifications(env.DB, session.userId),
     ]);
-    return dashboard(session, appearance, notifications);
+    return dashboard(session, appearance, notifications, sharingNotice(url.searchParams.get("sharing")));
+  }
+  if (path === manageSharingPath) {
+    const appearance = await getAppearance(env.DB, session.userId);
+    return handleManageSharing({ request, env, origin, session, appearance });
   }
   if (saving && path === "/settings") {
     const form = await request.formData();

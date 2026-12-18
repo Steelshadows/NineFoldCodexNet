@@ -3,6 +3,8 @@ import { dateForLabel, dayNumber, type CalendarDay } from "../calendar/dates";
 import type { EventSummary } from "../calendar/events";
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
+import { sharedViewHeading } from "../sharing/pages";
+import { sharedAppUrl, sharedAppViewPath, type SharedAppView } from "../sharing/paths";
 import { moods, planNoteLength, spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "./fields";
 
 export const spoonPlannerKey = "spoon-planner";
@@ -15,38 +17,47 @@ export interface PlannerDay {
   events: EventSummary[];
 }
 
-export function plannerUrl(day?: CalendarDay, options?: { event?: string; before?: boolean; saved?: boolean }) {
+export function plannerUrl(day?: CalendarDay, options?: {
+  event?: string; before?: boolean; saved?: boolean; shared?: SharedAppView;
+}) {
   const query = new URLSearchParams();
   if (day) query.set(options?.before ? "before" : "day", day.toString());
   if (options?.event) query.set("event", options.event);
+  if (options?.shared) return sharedAppUrl(options.shared.shareId, query);
   if (options?.saved) query.set("saved", "1");
   return query.size ? `${plannerPath}?${query}` : plannerPath;
 }
 
-function plannerPage(context: ModuleRequest, zone: string, content: string, status = 200) {
+function plannerPage(context: ModuleRequest, zone: string, content: string, status = 200, shared?: SharedAppView) {
   return page("Spoon Planner", `
-    <div class="spoon-planner" data-calendar-time-zone="${escape(zone)}">${content}</div>
-  `, { session: context.session, appearance: context.appearance, path: plannerPath, status });
+    <div class="spoon-planner" data-calendar-time-zone="${escape(zone)}">
+      ${shared ? sharedViewHeading(shared) : ""}${content}
+    </div>
+  `, { session: context.session, appearance: context.appearance, path: shared ? sharedAppViewPath : plannerPath, status });
+}
+
+function moodName(mood: SpoonPlan["mood"]) {
+  return moods.find(({ value }) => mood === value)?.label;
 }
 
 function planSummary(plan: Pick<SpoonPlan, "mood" | "spoons"> | undefined) {
   if (!plan) return "";
-  const mood = moods.find(({ value }) => plan.mood === value)?.label;
+  const mood = moodName(plan.mood);
   return `<small class="spoon-plan-summary">${mood ? `${escape(mood)} · ` : ""}${spoonLabel(plan.spoons)}</small>`;
 }
 
 export function plannerAgenda(
   context: ModuleRequest, zone: string, days: PlannerDay[], plans: ReadonlyMap<string, Pick<SpoonPlan, "mood" | "spoons">>,
-  options: { first: CalendarDay; today: CalendarDay; earlier: boolean; next: CalendarDay | null; saved: boolean },
+  options: { first: CalendarDay; today: CalendarDay; earlier: boolean; next: CalendarDay | null; saved: boolean; shared?: SharedAppView },
 ) {
-  const { first, today, earlier, next, saved } = options;
+  const { first, today, earlier, next, saved, shared } = options;
   const clock = agendaClock(zone);
   const sections = days.map(({ day, window, events }) => {
     const isToday = day.equals(today);
     return `<section class="panel spoon-day" aria-labelledby="spoon-day-${day}">
       <h2 id="spoon-day-${day}">${isToday ? "Today · " : ""}<time datetime="${day}">${dateLabel.format(dateForLabel(window.ordinal))}</time></h2>
       ${events.length ? `<ul class="calendar-event-list">
-        ${events.map((event) => `<li><a class="calendar-event" href="${escape(plannerUrl(day, { event: event.id }))}">
+        ${events.map((event) => `<li><a class="calendar-event" href="${escape(plannerUrl(day, { event: event.id, shared }))}">
           <span class="calendar-event-time">${escape(agendaTime(event, window, clock))}</span>
           <strong>${escape(event.title)}</strong>
           ${event.location ? `<small>${escape(event.location)}</small>` : ""}
@@ -59,30 +70,51 @@ export function plannerAgenda(
     <header class="spoon-planner-header">
       <h1>Spoon Planner</h1>
       ${earlier || !first.equals(today) ? `<nav class="app-actions" aria-label="Appointment dates">
-        ${earlier ? `<a class="secondary-link" href="${escape(plannerUrl(first, { before: true }))}">Earlier appointments</a>` : ""}
-        ${!first.equals(today) ? `<a class="secondary-link" href="${plannerUrl()}">Today</a>` : ""}
+        ${earlier ? `<a class="secondary-link" href="${escape(plannerUrl(first, { before: true, shared }))}">Earlier appointments</a>` : ""}
+        ${!first.equals(today) ? `<a class="secondary-link" href="${escape(plannerUrl(undefined, { shared }))}">Today</a>` : ""}
       </nav>` : ""}
     </header>
     ${saved ? '<p class="saved-status" role="status">Plan saved.</p>' : ""}
     <div data-spoon-days>${sections || (next ? "" : '<p class="panel">No appointments in this range.</p>')}</div>
     <p class="spoon-more" data-spoon-pagination>
-      ${next ? `<a class="secondary-link" href="${escape(plannerUrl(next))}" data-spoon-more>More appointments</a>` : ""}
+      ${next ? `<a class="secondary-link" href="${escape(plannerUrl(next, { shared }))}" data-spoon-more>More appointments</a>` : ""}
     </p>
     <p class="spoon-load-status" role="status" data-spoon-load-status></p>
-  `);
+  `, 200, shared);
+}
+
+function appointmentHeading(zone: string, day: CalendarDay, event: EventSummary) {
+  const date = dateLabel.format(dateForLabel(dayNumber(day)));
+  const time = agendaTime(event, calendarDayWindow(day, zone), agendaClock(zone));
+  return `<h1 class="spoon-appointment-title">${escape(event.title)}</h1>
+    <p><time datetime="${day}">${date}</time> · ${escape(time)}${event.location ? ` · ${escape(event.location)}` : ""}</p>`;
+}
+
+export function sharedSpoonPlan(
+  context: ModuleRequest, zone: string, day: CalendarDay, event: EventSummary, plan: SpoonPlan | null, shared: SharedAppView,
+) {
+  return plannerPage(context, zone, `
+    <a class="back-link" href="${escape(plannerUrl(day, { shared }))}">← Spoon Planner</a>
+    ${appointmentHeading(zone, day, event)}
+    <section class="panel">
+      <h2>Spoon plan</h2>
+      ${plan ? `<dl class="shared-plan">
+        <div><dt>Anticipatory mood</dt><dd>${escape(moodName(plan.mood) ?? "Not set")}</dd></div>
+        <div><dt>Spoons</dt><dd>${spoonLabel(plan.spoons)}</dd></div>
+        ${plan.note ? `<div><dt>Mood or energy note</dt><dd class="calendar-source-description">${escape(plan.note)}</dd></div>` : ""}
+      </dl>` : "<p>No plan saved for this appointment.</p>"}
+    </section>
+  `, 200, shared);
 }
 
 export function spoonPlanEditor(
   context: ModuleRequest, zone: string, day: CalendarDay, event: EventSummary, plan: SpoonPlan,
   error?: { message: string; status: number },
 ) {
-  const date = dateLabel.format(dateForLabel(dayNumber(day)));
-  const time = agendaTime(event, calendarDayWindow(day, zone), agendaClock(zone));
   const back = escape(plannerUrl(day));
   return plannerPage(context, zone, `
     <a class="back-link" href="${back}">← Spoon Planner</a>
-    <h1 class="spoon-appointment-title">${escape(event.title)}</h1>
-    <p><time datetime="${day}">${date}</time> · ${escape(time)}${event.location ? ` · ${escape(event.location)}` : ""}</p>
+    ${appointmentHeading(zone, day, event)}
     <form class="panel spoon-plan-form" method="post" action="${escape(plannerUrl(day, { event: event.id }))}">
       ${error ? `<p class="form-error" role="alert">${escape(error.message)}</p>` : ""}
       <input type="hidden" name="revision" value="${plan.revision}">
@@ -110,10 +142,12 @@ export function spoonPlanEditor(
   `, error?.status);
 }
 
-export function plannerProblem(context: ModuleRequest, zone: string, day: CalendarDay, message: string, status: number) {
+export function plannerProblem(
+  context: ModuleRequest, zone: string, day: CalendarDay, message: string, status: number, shared?: SharedAppView,
+) {
   return plannerPage(context, zone, `
-    <a class="back-link" href="${escape(plannerUrl(day))}">← Spoon Planner</a>
+    <a class="back-link" href="${escape(plannerUrl(day, { shared }))}">← Spoon Planner</a>
     <h1>Spoon Planner</h1>
     <p class="panel" role="alert">${escape(message)}</p>
-  `, status);
+  `, status, shared);
 }

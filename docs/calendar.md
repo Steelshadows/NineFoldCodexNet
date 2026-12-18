@@ -9,7 +9,7 @@ The Calendar app gives each account a private agenda. It builds on the discovery
 
 The month picker and day agenda show events that overlap the selected dates. Timed events use the current device time zone in the agenda and retain their original time zone in the editor. Calendar uses UTC when the device time zone is unavailable. At the end of daylight saving time, a repeated local time means the first occurrence. Times that the clock skips must be changed before saving.
 
-An all-day event's **Last day** is inclusive in the editor. D1 stores the range as date-only day numbers with an exclusive end. This keeps dates stable across time zone changes. Native events have stable IDs and an edit revision to protect changes made on another device. All Calendar reads and writes require an app grant and the signed-in account's ownership.
+An all-day event's **Last day** is inclusive in the editor. D1 stores the range as date-only day numbers with an exclusive end. This keeps dates stable across time zone changes. Native events have stable IDs and an edit revision to protect changes made on another device. Calendar edits require the signed-in account's ownership and app grant. An owner-approved share gives another account a read-only view. [Shared apps](sharing.md)
 
 ## Import from Google
 

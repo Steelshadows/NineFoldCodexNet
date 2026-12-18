@@ -1,5 +1,7 @@
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
+import { sharedViewHeading } from "../sharing/pages";
+import { sharedAppUrl, sharedAppViewPath, type SharedAppView } from "../sharing/paths";
 import { agendaClock, agendaTime, calendarDayWindow, eventsOnDay } from "./agenda";
 import {
   dateForLabel, dayNumber, earliestDay, fromDayNumber, latestDay, parseCalendarDay, startOfDay, type CalendarDay,
@@ -14,9 +16,12 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function calendarUrl(day: CalendarDay | string, options?: { event?: string; remove?: boolean; change?: string }) {
+export function calendarUrl(day: CalendarDay | string, options?: {
+  event?: string; remove?: boolean; change?: string; shared?: SharedAppView;
+}) {
   const query = new URLSearchParams({ day: day.toString() });
   if (options?.event) query.set("event", options.event);
+  if (options?.shared) return sharedAppUrl(options.shared.shareId, query);
   if (options?.remove) query.set("remove", "1");
   if (options?.change) query.set("change", options.change);
   return `${calendarPath}?${query}`;
@@ -42,7 +47,7 @@ function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string)
   return days;
 }
 
-function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, marked: Set<number>) {
+function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, marked: Set<number>, shared?: SharedAppView) {
   const previous = parseCalendarDay(month.subtract({ months: 1 }).toString());
   const next = parseCalendarDay(month.add({ months: 1 }).toString());
   const firstDay = dayNumber(month);
@@ -56,7 +61,7 @@ function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, m
     const isToday = ordinal === todayNumber;
     const hasEvents = marked.has(ordinal);
     const label = `${fullDayFormat.format(date)}${isToday ? ", today" : ""}${hasEvents ? ", has events" : ""}`;
-    return `<li><a href="${escape(calendarUrl(isoDay))}#agenda"
+    return `<li><a href="${escape(calendarUrl(isoDay, { shared }))}#agenda"
       class="calendar-day-link${hasEvents ? " has-events" : ""}${isToday ? " is-today" : ""}"
       ${selected ? 'aria-current="date"' : ""} aria-label="${escape(label)}">
       <time datetime="${isoDay}">${index + 1}</time>
@@ -66,9 +71,9 @@ function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, m
     <header class="calendar-month-header">
       <h2 id="calendar-month">${monthFormat.format(dateForLabel(firstDay))}</h2>
       <nav class="calendar-month-nav" aria-label="Calendar navigation">
-        ${previous ? `<a class="calendar-nav-button" href="${escape(calendarUrl(previous))}" aria-label="Previous month">‹</a>` : ""}
-        <a class="calendar-nav-button" href="${escape(calendarUrl(today))}">Today</a>
-        ${next ? `<a class="calendar-nav-button" href="${escape(calendarUrl(next))}" aria-label="Next month">›</a>` : ""}
+        ${previous ? `<a class="calendar-nav-button" href="${escape(calendarUrl(previous, { shared }))}" aria-label="Previous month">‹</a>` : ""}
+        <a class="calendar-nav-button" href="${escape(calendarUrl(today, { shared }))}">Today</a>
+        ${next ? `<a class="calendar-nav-button" href="${escape(calendarUrl(next, { shared }))}" aria-label="Next month">›</a>` : ""}
       </nav>
     </header>
     <div class="calendar-day-grid calendar-weekdays" aria-hidden="true">${weekDays.map((name) => `<span>${name}</span>`).join("")}</div>
@@ -80,13 +85,13 @@ function monthPicker(day: CalendarDay, month: CalendarDay, today: CalendarDay, m
 
 export function calendarOverview(
   { session, appearance }: ModuleRequest, day: CalendarDay, today: CalendarDay, timeZone: string,
-  events: EventSummary[], notice: string,
+  events: EventSummary[], notice: string, shared?: SharedAppView,
 ) {
   const month = day.with({ day: 1 });
   const window = calendarDayWindow(day, timeZone);
   const clock = agendaClock(timeZone);
   const agenda = eventsOnDay(events, window)
-    .map((event) => `<li><a class="calendar-event" href="${escape(calendarUrl(day, { event: event.id }))}">
+    .map((event) => `<li><a class="calendar-event" href="${escape(calendarUrl(day, { event: event.id, shared }))}">
       <span class="calendar-event-time">${escape(agendaTime(event, window, clock))}</span>
       <strong>${escape(event.title)}</strong>
       ${event.location ? `<small>${escape(event.location)}</small>` : ""}
@@ -94,16 +99,17 @@ export function calendarOverview(
     </a></li>`).join("");
   return page("Calendar", `
     <div data-calendar-time-zone="${escape(timeZone)}">
+      ${shared ? sharedViewHeading(shared) : ""}
       <header class="calendar-header">
         <h1>Calendar</h1>
-        <div class="app-actions">
+        ${shared ? "" : `<div class="app-actions">
           <a class="secondary-link" href="${googleImportPath}?day=${day}">Import from Google</a>
           <a class="action" href="${escape(calendarUrl(day, { event: "new" }))}">Add event</a>
-        </div>
+        </div>`}
       </header>
       ${notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : ""}
       <div class="calendar-layout">
-        ${monthPicker(day, month, today, eventDays(month, events, timeZone))}
+        ${monthPicker(day, month, today, eventDays(month, events, timeZone), shared)}
         <section class="panel calendar-agenda" id="agenda" aria-labelledby="calendar-agenda-title">
           <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(window.ordinal))}</time></h2>
           <p class="calendar-zone">${escape(timeZone)}</p>
@@ -111,15 +117,37 @@ export function calendarOverview(
         </section>
       </div>
     </div>
-  `, { session, appearance, path: calendarPath });
+  `, { session, appearance, path: shared ? sharedAppViewPath : calendarPath });
+}
+
+function eventDateRange(day: CalendarDay, event: CalendarEvent) {
+  const fields = eventFields(day, event);
+  return fields.allDay ? `${fields.startDate} – ${fields.endDate} · All day`
+    : `${fields.startDate} ${fields.startTime} – ${fields.endDate} ${fields.endTime} · ${event.timeZone}`;
+}
+
+export function sharedCalendarEvent(
+  { session, appearance }: ModuleRequest, day: CalendarDay, event: CalendarEvent, shared: SharedAppView,
+) {
+  return page(event.title, `
+    ${sharedViewHeading(shared)}
+    <a class="back-link" href="${escape(calendarUrl(day, { shared }))}">← Calendar</a>
+    <section class="panel calendar-editor google-event-details">
+      <h1>${escape(event.title)}</h1>
+      <p>${escape(eventDateRange(day, event))}</p>
+      ${event.location ? `<p>${escape(event.location)}</p>` : ""}
+      ${event.googleCalendar ? `<p>Google Calendar · ${escape(event.googleCalendar)}</p>` : ""}
+      ${event.googleCancelled ? '<p class="form-error">Cancelled in Google Calendar.</p>' : ""}
+      ${event.googleDescription ? `<h2>Description</h2><p class="calendar-source-description">${escape(event.googleDescription)}</p>` : ""}
+      ${event.notes ? `<h2>Calendar notes</h2><p class="calendar-source-description">${escape(event.notes)}</p>` : ""}
+    </section>
+  `, { session, appearance, path: sharedAppViewPath });
 }
 
 export function googleEventDetails(
   { session, appearance }: ModuleRequest, day: CalendarDay, event: CalendarEvent, notes = event.notes, error = "",
 ) {
-  const fields = eventFields(day, event);
-  const when = fields.allDay ? `${fields.startDate} – ${fields.endDate} · All day`
-    : `${fields.startDate} ${fields.startTime} – ${fields.endDate} ${fields.endTime} · ${event.timeZone}`;
+  const when = eventDateRange(day, event);
   const back = escape(calendarUrl(day));
   return page(event.title, `
     <a class="back-link" href="${back}">← Calendar</a>
@@ -221,10 +249,12 @@ export function confirmEventRemoval({ session, appearance }: ModuleRequest, day:
   `, { session, appearance, path: calendarPath });
 }
 
-export function calendarProblem({ session, appearance }: ModuleRequest, day: CalendarDay, message: string, status: number) {
+export function calendarProblem(
+  { session, appearance }: ModuleRequest, day: CalendarDay, message: string, status: number, shared?: SharedAppView,
+) {
   return page("Calendar", `
-    <a class="back-link" href="${escape(calendarUrl(day))}">← Calendar</a>
+    <a class="back-link" href="${escape(calendarUrl(day, { shared }))}">← Calendar</a>
     <h1>Calendar</h1>
     <p class="panel" role="alert">${escape(message)}</p>
-  `, { session, appearance, path: calendarPath, status });
+  `, { session, appearance, path: shared ? sharedAppViewPath : calendarPath, status });
 }

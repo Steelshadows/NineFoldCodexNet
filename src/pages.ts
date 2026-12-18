@@ -2,6 +2,7 @@ import { accountName, displayNameLength, type Account } from "./accounts";
 import { invitationHours, type Session } from "./auth";
 import { type FeatureModule } from "./modules";
 import { defaultAppearance, type Appearance } from "./preferences";
+import { manageSharingPath } from "./sharing/paths";
 
 export function escape(text: string) {
   return text.replace(/[&<>"']/g, (char) => ({
@@ -125,8 +126,12 @@ export function account(session: Session, canAdd: boolean, appearance: Appearanc
     </section>
     <section class="panel">
       <h2>Account ID</h2>
-      <p>Share this ID with your administrator when requesting app access.</p>
+      <p>Use this ID when requesting app access or sharing with another person.</p>
       <code class="account-id" id="account-id">${escape(session.userId)}</code>
+    </section>
+    <section class="panel">
+      <h2>App sharing</h2>
+      <a class="action" href="${manageSharingPath}">Manage sharing</a>
     </section>
     <section class="panel">
       <h2>Passkeys</h2>
