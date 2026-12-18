@@ -28,8 +28,8 @@ function navLink(path: string, label: string, currentPath: string, hasUnread = 0
 
 export function page(
   title: string, content: string,
-  { session, path = "", passkeys = false, status = 200, appearance = defaultAppearance }: {
-    session?: Session | null; path?: string; passkeys?: boolean; status?: number; appearance?: Appearance;
+  { session, path = "", passkeys = false, status = 200, appearance = defaultAppearance, legalLinks = false }: {
+    session?: Session | null; path?: string; passkeys?: boolean; status?: number; appearance?: Appearance; legalLinks?: boolean;
   } = {},
 ) {
   const { description, dot } = unreadIndicator(session?.hasUnreadNotifications);
@@ -64,6 +64,12 @@ export function page(
     ${navigation}
   </header>
   <main id="main" tabindex="-1">${content}</main>
+  ${legalLinks ? `<footer class="legal-footer">
+    <nav aria-label="Legal">
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+    </nav>
+  </footer>` : ""}
 </body>
 </html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
@@ -81,7 +87,7 @@ export function signIn(next: string, enrolled?: "owner" | "member") {
         <p id="feedback" role="status"></p>
       </form>
       <noscript>Enable JavaScript to use your passkey.</noscript>
-    </section>`, { passkeys: true });
+    </section>`, { passkeys: true, legalLinks: true });
 }
 
 export function ownerSetup() {

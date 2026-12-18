@@ -107,6 +107,21 @@ h2 { font-size: 1.35rem; }
 h3 { font-size: 1rem; }
 p { max-width: 62ch; color: var(--muted); }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem; padding: clamp(1.05rem, 4vw, 1.8rem); margin-bottom: 1rem; }
+.legal-footer {
+  width: min(100%, 70rem);
+  margin: auto auto 0;
+  padding: .5rem clamp(1rem, 3.5vw, 2.5rem);
+  border-top: 1px solid var(--line);
+}
+.signed-out .legal-footer { width: min(100%, 36rem); }
+.legal-footer nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.legal-footer a { display: inline-flex; min-height: 44px; align-items: center; }
+.signed-out main:has(.legal-document) { width: min(100%, 49rem); margin-block: 0; }
+.legal-document { overflow-wrap: anywhere; }
+.legal-document h2 { margin-top: 1.7rem; }
+.legal-document p { max-width: none; }
+.legal-document li + li { margin-top: .55rem; }
+.legal-document .legal-meta { margin-block: 0 .75rem; font-size: .9rem; }
 .auth-panel h1, .greeting h1, .greeting p { margin: 0; }
 .greeting { padding-block: clamp(2.5rem, 10vw, 5rem); background: var(--soft); }
 .greeting p { color: var(--ink); font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 730; letter-spacing: -.035em; }

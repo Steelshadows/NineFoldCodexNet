@@ -15,6 +15,11 @@ export interface Env {
   GOOGLE_CALENDAR_CLIENT_ID?: string;
   GOOGLE_CALENDAR_CLIENT_SECRET?: string;
   GOOGLE_CALENDAR_TOKEN_KEY?: string;
+  LEGAL_OPERATOR_NAME?: string;
+  LEGAL_OPERATOR_COUNTRY?: string;
+  LEGAL_CONTACT_EMAIL?: string;
+  LEGAL_OPERATOR_ADDRESS?: string;
+  LEGAL_EFFECTIVE_DATE?: string;
 }
 
 export type Role = "administrator" | "member";

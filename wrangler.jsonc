@@ -7,6 +7,8 @@
   "vars": {
     "APP_ORIGIN": "https://ninefoldcodex.nl"
   },
+  "build": { "command": "node scripts/build-legal.mjs", "watch_dir": ["docs/legal", "scripts"] },
+  "rules": [{ "type": "Text", "globs": ["**/.wrangler/legal/*.html"], "fallthrough": true }],
   "assets": { "directory": "./public" },
   "triggers": { "crons": ["*/15 * * * *"] },
   "d1_databases": [

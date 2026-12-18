@@ -5,6 +5,7 @@ import { clearExpiredGoogleImports } from "./calendar/google-store";
 import { googleCallbackPath } from "./calendar/paths";
 import { isUuid } from "./ids";
 import { appDetails, appStore, home, settings } from "./launcher-pages";
+import { legalPage } from "./legal";
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
 import { dashboard, notificationComposer } from "./notification-pages";
 import { listNotifications, parseNotificationDraft, sendNotification, updateNotification } from "./notifications";
@@ -119,6 +120,7 @@ async function updateHomeShortcut(
 async function route(request: Request, env: Env, origin: URL) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (path === "/terms" || path === "/privacy") return legalPage(request.method, path, env);
   if (path.startsWith("/auth/")) return handleAuth(request, env, origin, path);
   const saving = request.method === "POST" && formPaths.has(path);
   if (!saving && request.method !== "GET") return new Response("Method not allowed", { status: 405 });

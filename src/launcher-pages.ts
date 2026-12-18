@@ -220,5 +220,5 @@ export function settings(session: Session, appearance: Appearance, saved: string
       </fieldset>
       <button type="submit">Save appearance</button>
     </form>
-  `, { session, path: "/settings", appearance });
+  `, { session, path: "/settings", appearance, legalLinks: true });
 }

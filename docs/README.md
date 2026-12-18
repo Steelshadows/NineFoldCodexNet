@@ -25,6 +25,20 @@ Administrators share invitation links directly. Verified email addresses and aut
 
 The [archived discovery plan](<Project discovery plan.docx.old>) records an earlier direction.
 
+## Legal pages
+
+The [Terms of Service](legal/terms-of-service.md) and [Privacy Policy](legal/privacy-policy.md) are the sources for the public `/terms` and `/privacy` pages. Wrangler converts the Markdown to HTML when it builds the Worker. The app links to these pages from the sign-in and Settings footers.
+
+Enter the public operator information in Cloudflare under **Workers & Pages → ninefoldcodexnet → Settings → Variables and Secrets**. Use text variables. Until those details are supplied, the pages show placeholders.
+
+| Variable | Value |
+| --- | --- |
+| `LEGAL_OPERATOR_NAME` | Public name of the person or organization operating NineFold |
+| `LEGAL_OPERATOR_COUNTRY` | Country where the operator is based |
+| `LEGAL_CONTACT_EMAIL` | Public support and privacy contact email |
+| `LEGAL_OPERATOR_ADDRESS` | Public mailing address, if supplied |
+| `LEGAL_EFFECTIVE_DATE` | Effective date as it should appear on the pages, if supplied |
+
 ## What to verify first
 
 - The owner can activate the administrator account, enroll a passkey, and complete sign-in on phone and desktop. Keyboard users can complete the desktop flow.
