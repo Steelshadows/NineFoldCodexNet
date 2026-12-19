@@ -57,6 +57,7 @@ export interface RecordEntry {
 export interface Changes {
   events: RecordEntry[];
   notices: string[];
+  deposits?: { item: Item; quantity: number; depot: "Outer" | "Central" }[];
 }
 
 export function newPlayer(): Player {
@@ -79,12 +80,17 @@ function setLoad(play: Play, items: Item[]) {
   play.extras = items.slice(1);
 }
 
-function returnItem(world: World, play: Play) {
-  for (const item of load(play)) {
-    // Canceling a trip must never teleport freshly harvested stock to town.
+// A stop must empty the entire load even if another player filled a bin
+// during transit. Production waits until stock falls below capacity again.
+function depositCargo(world: World, play: Play, changes?: Changes) {
+  const quantities = new Map<Item, number>();
+  for (const item of load(play)) quantities.set(item, (quantities.get(item) ?? 0) + 1);
+  for (const [item, quantity] of quantities) {
     const fromCenter = !play.truck && play.plan?.steps[0]?.pickup === item;
-    if (raw(item) && !fromCenter) world.outer[item]++;
-    else world.stock[item]++;
+    const outer = raw(item) && !fromCenter;
+    if (outer) world.outer[item] += quantity;
+    else world.stock[item] += quantity;
+    if (changes) (changes.deposits ??= []).push({ item, quantity, depot: outer ? "Outer" : "Central" });
   }
   setLoad(play, []);
 }
@@ -107,10 +113,10 @@ function interrupt(p: Player, now: number) {
   play.phase = null;
 }
 
-function stop(world: World, p: Player, now: number) {
+function stop(world: World, p: Player, now: number, changes?: Changes) {
   const play = p.play!;
   interrupt(p, now);
-  returnItem(world, play);
+  depositCargo(world, play, changes);
   play.truck = false;
   play.paused = play.order = play.plan = null;
 }
@@ -126,7 +132,7 @@ export function close(world: World, p: Player, now: number) {
 // Never overwrite a carried unit when a race is lost. Replan on the next
 // tick from the actual arrival point and do not award an unsuccessful step.
 function retry(world: World, play: Play, at: number, wait: string) {
-  returnItem(world, play);
+  depositCargo(world, play);
   play.plan = { wait, index: 0, steps: [] };
   play.phase = { start: at, duration: tick };
 }
@@ -187,7 +193,7 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
     world.stock[held] += quantity;
     // Return any excess to the source if another truck arrived first.
     setLoad(play, items.slice(quantity));
-    returnItem(world, play);
+    depositCargo(world, play);
   } else if (action === "place") {
     if (!cell || held !== cell.m || !fill(b, cell)) return lost();
     summary.placed++;
@@ -297,7 +303,7 @@ export function advance(world: World, p: Player, now: number, changes: Changes) 
   }
 }
 
-export function command(world: World, p: Player, data: Record<string, unknown>, now: number): string | undefined {
+export function command(world: World, p: Player, data: Record<string, unknown>, now: number, changes?: Changes): string | undefined {
   const play = p.play;
   if (!play) return "Enter the square first.";
   switch (data.action) {
@@ -331,7 +337,7 @@ export function command(world: World, p: Player, data: Record<string, unknown>, 
       }
       break;
     case "stop":
-      stop(world, p, now);
+      stop(world, p, now, changes);
       break;
     case "end":
       close(world, p, now);

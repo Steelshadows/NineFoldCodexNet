@@ -102,7 +102,10 @@ function send(action: string, fields: Record<string, unknown> = {}) {
         return;
       }
       if (data.error) notify(data.error);
-      else if (action === "chat" && input.value.trim() === fields.text) input.value = "";
+      else if (data.deposits?.length) {
+        notify("Stored " + data.deposits.map(({ quantity, item, depot }) =>
+          quantity + " × " + names[item] + " (" + depot + ")").join(" · "));
+      } else if (action === "chat" && input.value.trim() === fields.text) input.value = "";
       else if (action === "report") notify("Message reported.");
       if (action === "start" || (action === "join" && data.player.play?.order)) follow(true);
       render();
@@ -189,6 +192,7 @@ function renderOrders() {
   text("run", order ? paused ? "Resume" : "Pause" : "Start job");
   button("run").disabled = !!complete && !order;
   $("stop").hidden = !order;
+  text("stop", carry ? "Stop & store" : "Stop job");
   mode.value = selected.mode;
   mode.disabled = !!order;
   for (const opt of mode.options) opt.disabled = !options(site, opt.value as Mode).length;
@@ -199,6 +203,7 @@ function renderOrders() {
   text("layer", site === 3 ? "Outer → Central" : !b ? "Sawmill" : complete ? "Complete" : (site ? "Floor " : "Tier ") +
     (b.z + 1) + " of " + b.levels + " · " + b.left.toLocaleString() + " left");
   text("binLabel", selected.mode === "step" ? "Step" : "Material");
+  if ($("stockLimit")) text("stockLimit", "Shared · " + capacity + " per bin");
   renderBins(snapshot, !!order);
 
   const batch = (plan.size ?? 1) > 1 ? " " + ((plan.unit ?? 0) + 1) + "/" + plan.size : "";

@@ -17,6 +17,7 @@ export interface Snapshot {
   leaders: { tag: string; name: string; score: number }[];
   admin: boolean;
   error?: string;
+  deposits?: Changes["deposits"];
 }
 const day = 86_400_000;
 const alias = (name: string | null, tag: string) => name || "Builder " + tag.slice(0, 4);
@@ -143,7 +144,7 @@ function apply(world: World, player: Player, user: Session, data: Record<string,
     edit[data.action] = data.id;
     return;
   }
-  return command(world, player, data, now);
+  return command(world, player, data, now, edit);
 }
 
 function restore(row: Row, now: number) {
@@ -183,7 +184,7 @@ export async function playGame(db: D1Database, user: Session, data: Record<strin
     const heartbeat = active && (row.seen === null || now - row.seen >= 10_000);
     const changed = heartbeat || edit.chat || edit.report || edit.remove || JSON.stringify(player) !== row.player;
     if (changed && !await save(db, user.userId, row, world, player, edit, now, user)) continue;
-    return { world, player, now, name: alias(user.displayName, player.tag), error, ...await social(db, user, now) };
+    return { world, player, now, name: alias(user.displayName, player.tag), error, deposits: edit.deposits, ...await social(db, user, now) };
   }
   return null;
 }

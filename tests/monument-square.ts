@@ -335,11 +335,18 @@ test("five pieces share a journey and retain independent work, placement and his
 });
 
 test("stopping midway through a batch returns converted and raw items exactly once", () => {
-  const { player, world, start, until, act } = builder();
+  const { player, world, start, until, act, time } = builder();
   player.skills.strength = 7000;
   start(0, "stock", "C");
   until(() => player.skills.S === 2);
-  act("stop");
+  const edit: Changes = { events: [], notices: [] };
+  command(world, player, { action: "stop" }, time(), edit);
+  assert.deepEqual(edit.deposits, [
+    { item: "S", quantity: 2, depot: "Central" },
+    { item: "clay", quantity: 3, depot: "Outer" },
+  ]);
+  assert.equal(player.play!.carry, null);
+  assert.deepEqual(player.play!.extras, []);
   act("stop");
   assert.equal(world.outer.clay, 3);
   assert.equal(world.stock.S, 2);
@@ -422,7 +429,7 @@ test("trucks recheck availability and free space at both ends", () => {
   const world = newWorld();
   const a = builder(world), b = builder(world);
   world.outer.sand = 6;
-  world.stock.sand = 16;
+  world.stock.sand = capacity - 4;
   a.start(3,"haul","sand");
   b.start(3,"haul","sand");
   a.step();
@@ -432,7 +439,7 @@ test("trucks recheck availability and free space at both ends", () => {
   b.step();
   a.step();
   a.step();
-  assert.equal(world.stock.sand,20);
+  assert.equal(world.stock.sand,capacity);
   assert.equal(world.outer.sand,2);
   assert.equal(a.changes.events[0].quantity,2);
   assert.equal(b.changes.events[0].quantity,2);
@@ -451,4 +458,36 @@ test("depot roads and loading approaches exercise eight truck directions", () =>
   assert.equal(directions.size,8);
   assert.equal(parseOrder({site:3,mode:"haul",material:"C"}),null);
   assert.equal(parseOrder({site:1,mode:"haul",material:"ore"}),null);
+});
+
+test("outer storage reaches 400 and resumes after a withdrawal", () => {
+  const { world, start, until, step, player } = builder();
+  assert.equal(capacity, 400);
+  world.outer.ore = 399;
+  start(3, "step", "ore");
+  until(() => world.outer.ore === 400);
+  step();
+  assert.equal(player.play!.plan!.wait, "Outer storage full");
+  world.outer.ore--;
+  step();
+  step();
+  assert.equal(world.outer.ore, 400);
+  assert.equal(player.skills.ore, 2);
+});
+
+test("stopping a paused truck stores the load once even if the source refilled", () => {
+  const { world, player, start, step, act, time } = builder();
+  world.outer.wood = capacity;
+  start(3, "haul", "wood");
+  step();
+  act("pause");
+  assert.equal(world.outer.wood, capacity - 4);
+  world.outer.wood = capacity;
+  const edit: Changes = { events: [], notices: [] };
+  command(world, player, { action: "stop" }, time(), edit);
+  act("stop");
+  assert.deepEqual(edit.deposits, [{ item: "wood", quantity: 4, depot: "Outer" }]);
+  assert.equal(world.outer.wood, capacity + 4);
+  assert.equal(world.stock.wood, 0);
+  assert.equal(player.play!.summary.score, 0);
 });

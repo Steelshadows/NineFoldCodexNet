@@ -3,7 +3,7 @@ export const key = "monument-square";
 export const path = "/modules/" + key;
 export const api = path + "/play";
 export const tick = 5_000;
-export const capacity = 20;
+export const capacity = 400;
 export const names = {
   S: "Square block", C: "Chiseled block", B: "Metal beam", G: "Glass", M: "Small bricks",
   clay: "Clay", ore: "Ore", sand: "Sand", wood: "Wood", P: "Planks", T: "Sticks",

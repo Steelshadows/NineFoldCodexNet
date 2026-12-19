@@ -1,4 +1,4 @@
-import { resources, names, type World, side, kind, mapWidth, mapHeight, type Action, type Building, type Item } from "./model";
+import { capacity, resources, names, type World, side, kind, mapWidth, mapHeight, type Action, type Building, type Item } from "./model";
 import { avenue, stations, loadingBay, outerStops, tile, landing, type Point } from "./routes";
 
 export function icon(m: Item | "auto") {
@@ -678,7 +678,9 @@ export function warehouses(world: World) {
       const px = u + dir*162 + (i%2)*155, py = v + Math.floor(i/2)*126;
       const count = central ? world.stock[r] : world.outer[r];
       art += cube(px,py,64,32,11,colors.P);
-      for (let n=0; n<Math.min(20,count); n++) {
+      // Each visible crate represents up to twenty units. Signs show exact stock.
+      const crates = Math.ceil(20 * Math.min(count, capacity) / capacity);
+      for (let n=0; n<crates; n++) {
         const a = n%3-1, b = Math.floor(n%9/3)-1;
         art += cube(px+(a-b)*19,py-12+(a+b)*9.5-Math.floor(n/9)*17,18,9,17,colors[r]);
       }
