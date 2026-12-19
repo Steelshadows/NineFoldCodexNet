@@ -35,15 +35,24 @@ export function skillFor(action: Action): Skill | null {
   return action;
 }
 
+export const maxLevel = 99;
+const workThresholds = Array.from({ length: maxLevel }, (_, n) => 5 * n * n);
+const travelThresholds = Array.from({ length: maxLevel }, (_, n) => 500 * n + 80 * n * (n - 1));
+
+// Scale the former maximum gain above the starting value across 98 promotions.
+const bonus = (level: number, previousGain: number) => previousGain * 15 * (level - 1) / (maxLevel - 1);
+
 export function progress(skills: Skills, skill: Skill) {
   const count = skills[skill] ?? 0;
-  const thresholds = skill === "speed" || skill === "strength" ? [0, 500, 1500, 3500, 7000] : [0, 5, 20, 50, 100, 200];
-  const level = thresholds.filter(n => n <= count).length;
-  return { count, level, next: thresholds[level] ?? null, duration: tick - (level - 1) * 500 };
+  const thresholds = skill === "speed" || skill === "strength" ? travelThresholds : workThresholds;
+  const nextIndex = thresholds.findIndex(n => n > count);
+  const level = nextIndex < 0 ? maxLevel : nextIndex;
+  // Work previously doubled in rate. Scale rate so durations always stay positive.
+  return { count, level, next: thresholds[level] ?? null, duration: tick / (1 + bonus(level, 1)) };
 }
 
-export const loadLimit = (skills: Skills) => progress(skills, "strength").level;
-export const speed = (skills: Skills) => 3 + (progress(skills, "speed").level - 1) * 0.5;
+export const loadLimit = (skills: Skills) => 1 + Math.round(bonus(progress(skills, "strength").level, 4));
+export const speed = (skills: Skills) => 3 + bonus(progress(skills, "speed").level, 2);
 export const halfTile = 32;
 export const pixelsPerMetre = Math.SQRT2 * halfTile;
 export const mapWidth = 22400, mapHeight = 12800;

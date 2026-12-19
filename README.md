@@ -32,7 +32,7 @@ Grant **Spoon Planner** under **Administration → Manage app access**. Open it 
 
 Grant **Monument Square** under **Administration → Manage app access**. Open it from the **App store** or a Home shortcut and choose **Enter square**. All granted members build in the same world. Tap a road to walk, or choose a site, automation mode and material and tap **Start job**. A new square has empty foundations and depots. **Make & place → Auto** works from scratch.
 
-Open **Skills** to track work and walking. Empty trips increase walking speed. Loaded trips build strength and unlock up to five carry slots. Each map tile covers one square metre. For a quick first level, choose **Pyramid → Single step → Gather clay** and let your builder finish five gathers. Use **Session → End session & post score** to return your load and publish your points. [Game rules and implementation notes](docs/monument-square.md)
+Open **Skills** to track work and walking. Empty trips increase walking speed. Loaded trips build strength and unlock up to 61 carry slots. Every skill caps at level 99, with top speeds of 33 m/s on foot and 16 times the starting work rate. Each map tile covers one square metre. For a quick first level, choose **Pyramid → Single step → Gather clay** and let your builder finish five gathers. Use **Session → End session & post score** to return your load and publish your points. [Game rules and implementation notes](docs/monument-square.md)
 
 Choose **Logistics → Single step** to gather clay, ore, sand or wood into the outer depot. Switch to **Haul to center** to drive a kei truck between that depot and the workshops. The truck uses twice your walking speed and four times your carrying capacity. The map picker shows each storage site.
 

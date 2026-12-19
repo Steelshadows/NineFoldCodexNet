@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, close, command, join, newPlayer, type Changes } from "../src/monument-square/game";
-import { extendTower, resources, pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
+import { skillNames, truckLimit, extendTower, resources, pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
 import { avenue, along, destination, journey, road, heading, outerStops } from "../src/monument-square/routes";
 
 // Use the simulation's own deadlines. A full chain can take several minutes
@@ -27,15 +27,42 @@ function builder(world = newWorld()) {
   return { world, player, changes, act, start, step, until, time: () => now };
 }
 
-test("practice is per skill and saturates at twice the initial speed", () => {
-  for (const [level, count] of [0, 5, 20, 50, 100, 200].entries()) {
-    const skill = progress({ clay: count }, "clay");
-    assert.equal(skill.duration, 5000 - 500 * level);
-    assert.equal(skill.level, level + 1);
-    if (count) assert.equal(progress({ clay: count - 1 }, "clay").next, count);
+test("every skill has 98 evenly scaled promotions and retains practice past level 99", () => {
+  for (const skill of skillNames) {
+    let count = 0;
+    for (let n = 0; n <= 98; n++) {
+      const skills = { [skill]: count };
+      const info = progress(skills, skill);
+      assert.equal(info.level, n + 1);
+      if (n) assert.equal(progress({ [skill]: count - 1 }, skill).next, count);
+      if (skill === "strength") assert.equal(loadLimit(skills), 1 + Math.round(60 * n / 98));
+      else if (skill === "speed") assert.equal(speed(skills), 3 + 30 * n / 98);
+      else assert.equal(info.duration, 5000 / (1 + 15 * n / 98));
+      if (n < 98) {
+        assert.ok(info.next && info.next > count);
+        count = info.next;
+      } else {
+        assert.equal(info.next, null);
+        const capped = progress({ [skill]: count + 1 }, skill);
+        assert.deepEqual(capped, { ...info, count: count + 1 });
+      }
+    }
   }
-  assert.deepEqual(progress({ clay: 9999 }, "clay"), { count: 9999, level: 6, next: null, duration: 2500 });
-  assert.equal(progress({ clay: 9999 }, "S").duration, 5000);
+  assert.equal(progress({ clay: 48020 }, "S").duration, 5000);
+});
+
+test("maximum work rate preserves every iteration across a delayed sync", () => {
+  const { world, player, changes, start, step, time } = builder();
+  player.skills.clay = 48020;
+  start(0, "step", "clay");
+  step();
+  const now = time() + 59000;
+  advance(world, player, now, changes);
+  advance(world, player, now, changes);
+  assert.equal(changes.events.length, 188);
+  changes.events.forEach((event, i) => assert.equal(event.time, time() + (i + 1) * 312.5));
+  close(world, player, now);
+  assert.equal(player.total, 188);
 });
 
 test("late and duplicate syncs preserve deadlines, skill gains and a single posted score", () => {
@@ -48,7 +75,7 @@ test("late and duplicate syncs preserve deadlines, skill gains and a single post
   advance(world, player, now, changes);
   advance(world, player, now, changes);
   assert.deepEqual(changes.events.map(e => e.iteration), [1, 2, 3, 4, 5]);
-  assert.equal(player.play!.phase!.duration, 4500);
+  assert.equal(player.play!.phase!.duration, 5000 / (1 + 15 / 98));
   assert.equal(player.total, 0);
   assert.equal(world.outer.clay, 5);
   assert.equal(world.stock.clay, 0);
@@ -292,11 +319,11 @@ test("every tile edge measures one metre, independent of site", () => {
   for (const b of newWorld().sites) {
     assert.equal(Math.hypot(b.w, b.w), pixelsPerMetre);
   }
-  for (const [level, metres] of [0, 500, 1500, 3500, 7000].entries()) {
-    assert.equal(loadLimit({ strength: metres }), level + 1);
-    assert.equal(speed({ speed: metres }), 3 + level / 2);
-  }
-  assert.equal(loadLimit({ strength: 99999 }), 5);
+  assert.equal(loadLimit({ strength: 500 }), 2);
+  assert.equal(loadLimit({ strength: 7000 }), 5);
+  assert.equal(loadLimit({ strength: 809480 }), 61);
+  assert.equal(truckLimit({ strength: 809480 }), 244);
+  assert.equal(speed({ speed: 809480 }), 33);
 });
 
 test("empty distances train speed and loaded distances train strength, including partial trips", () => {
@@ -411,16 +438,16 @@ test("raw gathering feeds only the local store and logistics supplies the worksh
 
 test("truck capacity scales with strength and canceled freight returns only to the source", () => {
   const { world, player, start, step, act, changes } = builder();
-  player.skills.strength = 7000;
-  world.outer.ore = 20;
+  player.skills.strength = 809480;
+  world.outer.ore = 244;
   start(3,"haul","ore");
   step();
-  assert.equal(player.play!.extras!.length, 19);
+  assert.equal(player.play!.extras!.length, 243);
   assert.equal(world.outer.ore, 0);
   act("pause");
   act("end");
   act("end");
-  assert.equal(world.outer.ore, 20);
+  assert.equal(world.outer.ore, 244);
   assert.equal(world.stock.ore, 0);
   assert.equal(changes.events.length, 0);
 });

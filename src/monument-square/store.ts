@@ -99,9 +99,12 @@ async function save(db: D1Database, id: string, row: Row, world: World, player: 
     SELECT ?, ?, ?, ?, ? WHERE ${guard}
     ON CONFLICT(account_id) DO UPDATE SET state = excluded.state, score = excluded.score, seen_at = excluded.seen_at`,
     id, player.tag, JSON.stringify(player), player.total, player.play ? now : null);
-  for (const event of edit.events) {
+  // A single catch-up can complete over 180 steps at level 99.
+  if (edit.events.length) {
     write(`INSERT INTO monument_work (account_id, play_id, sequence, completed_at, detail)
-      SELECT ?, ?, ?, ?, ? WHERE ${guard}`, id, event.session, event.seq, event.time, JSON.stringify(event));
+      SELECT ?, json_extract(e.value, '$.session'), json_extract(e.value, '$.seq'),
+        CAST(round(json_extract(e.value, '$.time')) AS INTEGER), e.value
+      FROM json_each(?) AS e WHERE ${guard}`, id, JSON.stringify(edit.events));
   }
   if (row.seen !== null && player.receipt && !player.play) {
     write(`INSERT INTO monument_receipts (play_id, account_id, closed_at, summary)

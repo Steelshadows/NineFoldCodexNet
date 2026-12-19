@@ -1,7 +1,7 @@
 import { icon, units } from "./art";
 import { animate, drawPlayers, drawSites, follow, setupMap } from "./map";
 import {
-  actions, api, capacity, raw, truckLimit, loadLimit, speed, names, newWorld, options, progress, skillFor, skillLabel, skillNames,
+  actions, api, capacity, maxLevel, raw, truckLimit, loadLimit, speed, names, newWorld, options, progress, skillFor, skillLabel, skillNames,
   type Mode, type Order, type Site, type Skill,
 } from "./model";
 import { nextPhase, planOrder } from "./orders";
@@ -130,9 +130,9 @@ function enter() {
 
 function practice(k: Skill) {
   const info = progress(snapshot!.player.skills, k);
-  const value = k === "speed" ? speed(snapshot!.player.skills) + " m/s" :
-    k === "strength" ? info.level + (info.level === 1 ? " item" : " items") :
-      (info.duration / 1000).toFixed(1) + "s";
+  const value = k === "speed" ? speed(snapshot!.player.skills).toFixed(2) + " m/s" :
+    k === "strength" ? loadLimit(snapshot!.player.skills) + (info.level === 1 ? " item" : " items") :
+      (info.duration / 1000).toFixed(3) + "s";
   return skillLabel(k) + " · Lv " + info.level + " · " + value;
 }
 
@@ -187,7 +187,7 @@ function renderOrders() {
     : holding + (paused ? "Paused in place" : walking ? "Next · " + actions[step.action] : "Stop job to roam"));
   const skill = play.phase?.to ? (carry ? "strength" : "speed") : plan.steps.slice(plan.index).map(s => skillFor(s.action)).find(k => k !== null);
   const training = skill && progress(player.skills, skill);
-  text("practice", hauling && !roaming ? "Kei truck · " + speed(player.skills)*2 + " m/s · " + limit + " slots" : skill && training ? practice(skill) + (training.next ? " · " + Math.floor(training.count) + "/" + training.next + (play.phase?.to ? " m" : "") : " · Max")
+  text("practice", hauling && !roaming ? "Kei truck · " + (speed(player.skills)*2).toFixed(2) + " m/s · " + limit + " slots" : skill && training ? practice(skill) + (training.next ? " · " + Math.floor(training.count) + "/" + training.next + (play.phase?.to ? " m" : "") : " · Max")
     : "Every completed work step trains a skill.");
   text("run", order ? paused ? "Resume" : "Pause" : "Start job");
   button("run").disabled = !!complete && !order;
@@ -216,7 +216,7 @@ function renderOrders() {
   const target = plan.target;
   const stock = world.stock;
   $("access").innerHTML = "<strong>" + status + "</strong>" +
-    speed(player.skills) + " m/s · Capacity " + loadLimit(player.skills) + " · 1 m² tiles<br>Wood " + stock.wood + " · Planks " + stock.P + " · Sticks " + stock.T +
+    speed(player.skills).toFixed(2) + " m/s · Capacity " + loadLimit(player.skills) + " · 1 m² tiles<br>Wood " + stock.wood + " · Planks " + stock.P + " · Sticks " + stock.T +
     (target ? "<br>Target · " + names[target.m] + " · row " + (target.i + 1) + ", column " + (target.j + 1) : "") +
     (b ? "<br>" + b.built.toLocaleString() + " / " + b.total.toLocaleString() + " cells" : "<br>Each stick uses one plank at the sawmill.");
   if (raw(material) && (selected.mode === "step" || hauling)) {
@@ -327,7 +327,7 @@ function openSheet(view: typeof sheetView, title: string) {
 function showSkills() {
   if (!snapshot) return;
   openSheet("skills", "Your skills");
-  append("p", "Walking empty trains speed. Walking with a load trains strength, up to five items. Work levels save half a second per step.");
+  append("p", "All skills reach level " + maxLevel + ". Walk empty to train speed up to 33 m/s. Carry goods to train strength up to 61 items. Practice each job to work up to 16× as fast.");
   for (const k of [...skillNames.slice(-2), ...skillNames.slice(0,-2)]) {
     const { count, next } = progress(snapshot.player.skills, k);
     const row = append("div", "");

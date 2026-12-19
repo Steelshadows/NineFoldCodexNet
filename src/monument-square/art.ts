@@ -517,7 +517,14 @@ export function worker(hat: string, shirt: string, name: string, items: Item[], 
     rect(-width / 2, 6, width, 20, "#183b31de", 9) +
     label(0, 21, short, "white", 14);
   const scale = items.length > 2 ? 0.6 : 0.85;
-  const stack = items.map((item, i) => {
+  const grouped = items.length > 5;
+  const visible = grouped ? [...new Set(items)] : items;
+  const stack = visible.map((item, i) => {
+    if (grouped) {
+      const count = items.filter(value => value === item).length;
+      return '<g transform="translate(' + (i - (visible.length - 1)/2) * 62 + ' 0)">' +
+        cargo(item) + rect(11, -89, 29, 20, "#183b31", 7) + label(25, -74, String(count), "white", 14) + "</g>";
+    }
     const dx = (i - (items.length - 1)/2) * 34 * scale;
     return '<g transform="translate(' + dx + ' ' + (-80 + 79*scale) + ') scale(' + scale + ')">' +
       cargo(item) + '</g>';
@@ -638,8 +645,10 @@ export function keiTruck(direction: number, items: Item[], name: string, accent:
   body += box(-69,-31,13,138,62,11,"#64767c",edge);
   const paint = "#f4f4e5";
   let bed = box(-69,-31,24,80,62,6,"#87a0a0","#bdcac6");
-  for (let i=0; i<items.length; i++) {
-    const k = s < 0 ? i : items.length-1-i;
+  // The caption reports the full load even when the visible bed is full.
+  const visible = Math.min(20, items.length);
+  for (let i=0; i<visible; i++) {
+    const k = s < 0 ? i : visible-1-i;
     const [top,side,end] = colors[items[k]];
     bed += box(-65+(k%4)*18,-25+Math.floor(k%8/4)*25,30+Math.floor(k/8)*15,17,23,15,top,side,end);
   }

@@ -15,10 +15,11 @@ Each tile is 1 m². Its isometric diamond is 64 units wide and 32 high. One edge
 | Level | Metres in that skill | Speed | Strength |
 | --- | ---: | ---: | ---: |
 | 1 | 0 | 3 m/s | 1 item |
-| 2 | 500 | 3.5 m/s | 2 items |
-| 3 | 1,500 | 4 m/s | 3 items |
-| 4 | 3,500 | 4.5 m/s | 4 items |
-| 5 | 7,000 | 5 m/s | 5 items |
+| 2 | 500 | 3.31 m/s | 2 items |
+| 50 | 212,660 | 18 m/s | 31 items |
+| 99 | 809,480 | 33 m/s | 61 items |
+
+Each skill starts at level 1 and caps at 99. With `n = level − 1`, each movement skill needs `500n + 80n(n − 1)` total metres. Speed adds `30n / 98` m/s and strength adds `60n / 98` slots, rounded to the nearest whole slot. Some strength levels keep the same capacity.
 
 Empty trips train speed. Loaded trips train strength once per metre regardless of load size. Speed applies to both kinds of trip. The server credits distance on arrival or interruption, excluding time paused. Movement gives no score. The next journey uses the new speed and the next order cycle uses the new capacity.
 
@@ -33,7 +34,7 @@ The existing world keeps its stock, construction, skills and scores. On first ac
 Clay, ore, sand and wood each have an outer depot beside their source and a separate central bin at the loading yard. The numbers in the Logistics panel read **outer → central**. Each outer and central bin targets 400 units per material, including processed materials and timber products. Existing raw stock stays central. The new outer counts start at zero in the existing world record.
 
 - **Single step** gathering fills the nearby outer depot. Single-step processing at the kiln, drying racks, sawmill or smelter consumes central stock. Full production chains can still take their own harvest directly to the workshop.
-- **Logistics → Haul to center** equips a compact cab-over kei truck for the chosen resource. It drives at twice the builder’s current speed and carries four times their capacity, from 4 to 20 units. Driving earns no walking practice. Other players see the truck turn in eight directions and see the load in the bed.
+- **Logistics → Haul to center** equips a compact cab-over kei truck for the chosen resource. It drives at twice the builder’s current speed and carries four times their capacity, from 4 to 244 units. Driving earns no walking practice. Other players see the truck turn in eight directions and see the load in the bed.
 - On arrival, the truck picks up the smaller of available stock, free central space and its capacity. It spends one five-second tick unloading, checks space again and returns any excess to the source. Each successful delivery earns one point and logs one iteration with the delivered quantity. The truck waits and retries automatically if the source is empty or the central bin is full.
 - Pausing keeps the load. **Stop & store** deposits all carried items immediately, including partially processed batches. A private confirmation lists the quantity, material and destination of each deposit. Stopping or disconnecting past the grace period returns undelivered freight to the source. Cancelled harvests also return raw pieces to the source. Returns may temporarily exceed the storage target so no materials are lost.
 
@@ -96,7 +97,7 @@ The southern workshops include separate wood, plank and stick depots alongside t
 
 ![A builder carrying one plank above their helmet with the chat bubble above the plank.](monument-square-carry.png)
 
-Each builder starts with one slot and can unlock five. The overhead display shows every piece, including partially processed loads. Bubbles appear above the load.
+Each builder starts with one slot and can reach 61. The overhead display shows individual pieces up to five, then groups larger loads by material with counts. Bubbles appear above the load.
 
 - Automated chains gather a batch of compatible pieces, process each unit individually at each station, then place or deposit them one by one. Each unit has its own iteration and score.
 - A depot pickup takes at most the available stock, capacity and compatible cells on this layer. Storage orders also respect free bin space when planned.
@@ -167,14 +168,16 @@ In the shared implementation, identify each section by monument and destination 
 
 Each builder keeps a separate skill for each kind of work. Every successful work step adds one practice point to its skill, including steps inside an automated chain. Making and placing a chiseled block gives one point each for gathering clay, hardening, chiseling and placing. Both monuments share the same clay and placement skills. Fitting sticks and laying planks both train scaffolding. Sawing planks and cutting sticks are separate skills, as are smelting beams and smelting glass.
 
+The maximum bonus for each skill is 15 times its previous gain above level 1. The old maximums added 100% work rate, 2 m/s and four slots. Each of the 98 promotions adds an equal share of the new bonus. Existing players keep all practice and levels are recalculated from those totals.
+
+For each work skill, `n = level − 1` requires `5n²` successful steps in total. Work rate is `1 + 15n / 98` times the starting rate. Divide five seconds by this multiplier to get the step time.
+
 | Skill level | Completed steps in this skill | Time per step |
 | ---: | ---: | ---: |
-| 1 | 0 | 5.0 s |
-| 2 | 5 | 4.5 s |
-| 3 | 20 | 4.0 s |
-| 4 | 50 | 3.5 s |
-| 5 | 100 | 3.0 s |
-| 6 | 200 | 2.5 s |
+| 1 | 0 | 5 s |
+| 2 | 5 | 4.336 s |
+| 50 | 12,005 | 0.588 s |
+| 99 | 48,020 | 0.3125 s |
 
 The server records practice immediately. The next step uses the new duration. A paused or interrupted step never earns partial credit. Each skill keeps its level and practice count across sessions and devices. The work panel shows the current skill and its next milestone. The skill list shows all levels and times.
 
@@ -196,7 +199,7 @@ One account runs **one job at a time** across both monuments and all devices. On
 
 A job follows **walk → work → carry → walk → work**. Each action has a physical destination. Dig clay at the pit, harden at the kiln, chisel at the bench, dry at the racks, collect ore at the mine or sand at the bank, and smelt at the smelter. Follow the scaffold to the chosen cell before placing. Station bins and the depot share one inventory. A production job can deposit into its local bin. A builder using stock collects the piece at the depot.
 
-**Pace.** Work starts at five seconds per unit and drops in half-second steps. The server times walks by route length and current speed. Zoom and screen size have no effect.
+**Pace.** Work starts at five seconds per unit and speeds up with each level. The server times walks by route length and current speed. Zoom and screen size have no effect.
 
 **First chiseled block in the study.** The pyramid opens at tier 33 with access up to tier 32. The builder visits the stick depot, fits the support, fetches a plank and lays the deck. It then gathers clay, hardens it, chisels it and places the block. The test route takes 40 travel ticks and six work ticks, or **3 minutes 50 seconds**. The next block on this tier reuses the staircase. A specialist repeating **Harden clay** stays at the kiln and can finish a block every five seconds while inputs and space last.
 
@@ -253,7 +256,7 @@ For an implementation review, start with the existing TypeScript Worker and D1 c
 7. Empty all three timber depots. Assign a builder. Verify it makes a stick and a separate plank from two wood, in order, and uses the completed section for the next placement. Stop after fitting a stick and verify the next builder continues with a plank.
 8. Check native fullscreen and the viewport fallback. Pan from grove to shoreline, zoom, switch between chat and work, then follow the avatar. Verify that neither the timer nor position resets.
 9. Follow a loaded builder up the scaffold. Verify the full load over the helmet and a chat bubble above it. Pause, resume, install the piece and confirm the slot empties. Stop mid-trip and verify every remaining item returns to stock.
-10. Complete five clay gathers. Check that the sixth takes 4.5 seconds, ore stays at five seconds and walking speed is unchanged. End the session and verify the skill survives rejoining.
+10. Complete five clay gathers. Check that the sixth takes about 4.34 seconds, ore stays at five seconds and walking speed is unchanged. End the session and verify the skill survives rejoining.
 11. Reproduce the receipt above. Close in two tabs, retry after a lost response and simulate a phone going offline. Verify one score posting and no extra ticks.
 
 **Decisions to test with players.** Is five seconds comfortable for a conversation? Does the group want work to continue after leaving? Once both monuments are finished, should everyone keep the finished square indefinitely or vote to start a new build while preserving the previous record?
