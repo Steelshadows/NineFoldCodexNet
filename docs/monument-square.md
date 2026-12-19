@@ -1,0 +1,195 @@
+# Monument Square
+
+**A proposed NineFold app · Game design draft**
+
+A friend calls out “Last corner!” from the pyramid. You set your job to **Fill storage → Chiseled block** and watch your builder walk to the clay pit. While you chat, your builder carries the clay to the kiln, then takes the hardened block to the chisel bench. Your friend takes it from shared storage and sets it in the last corner. Everyone sees the new tier open. When you leave, your recap credits you for making the block and your friend for placing it.
+
+![Phone layout with the shared plaza, the first route to the stick depot and the next scaffold requirement.](monument-square-mobile.png)
+
+[See the desktop layout](monument-square.png)
+
+[Open the interactive study](monument-square.html) by downloading the HTML file and opening it in a browser. It uses sample players and local state. Start the selected job and open Global chat during the walk. Use **Tick** to advance five seconds or **Next step** to finish the current walk or action. The study starts partway through both monuments, with the next scaffold section missing at each one. **Stop job** frees the avatar to roam or choose another order. Reload to reset. No NineFold account or build is needed for the study.
+
+## Start on a phone
+
+1. **Look around.** The top bar shows the session score. The world below shows both monuments, the orange builder and the next destination. Tap open ground to walk while off duty.
+2. **Choose work.** In **Work orders**, tap Pyramid, Skyscraper or Timber, choose an automation mode and tap a material. Preview the route, first travel time, remaining cells and shared stock. Each monument button shows its completion percentage.
+3. **Start once.** The avatar follows the job automatically. A dotted path leads to the destination. The strip below the map shows where the builder is going, time left, carried material and the next action. On arrival the strip counts down the work step. Pause or stop without opening another screen.
+4. **Chat on the move.** Switch to **Global chat** in the same space as the order picker. Keep the map and job controls visible whenever the keyboard permits. Scroll the composer into view above the keyboard. Dismissing chat leaves work uninterrupted.
+5. **Leave.** Tap **Session** to review work in a bottom sheet. End the session to post the score. Closing the sheet resumes the same route.
+
+Design for a 320-pixel-wide screen first. Use one column, 44-pixel or larger touch targets, safe-area padding and vertical scrolling at enlarged text sizes. Keep movement and work available without hover or drag. On wide screens, show the order panel alongside the map and keep chat open below the map.
+
+### Full screen and exploration
+
+Tap **Full screen** to fill the display. On browsers that decline native fullscreen, the map fills the available page. The bottom strip shows the current task and timer. Tap **Controls** to open work orders, chat or the session receipt. **Hide controls** returns to the map. **Exit full screen** restores the regular layout without interrupting the job.
+
+Drag to pan, use + and − to zoom, or use the location picker to inspect a station. **World map** frames the whole region. **Follow** centers the camera on the avatar. Moving the camera costs no ticks and never moves the avatar. Tap a road to walk when off duty.
+
+## One square for everyone
+
+Everyone with the **Monument Square** app grant enters the same persistent isometric world. Both monuments are visible from the central meeting place. The pyramid rises on the west side, the skyscraper on the east. A central avenue connects the two sites with the workshops and the outlying resource areas. The 3,200 × 1,900 map uses projected drawing coordinates. Each monument has its own construction grid.
+
+![Regional overview with the two building sites, separated gathering areas and southern workshop row.](monument-square-world.png)
+
+| Location | Visual landmarks | Supply |
+| --- | --- | --- |
+| Cedar grove, northwest | Conifer clearing, stumps, axe and cut logs | Wood for the sawmill southwest of the plaza |
+| Redbank clay pit, north | Stepped red earth, reeds, a shallow pool and stacks of wet clay | Clay for both monuments |
+| Iron hollow, northeast | Braced tunnel, lamp, mine rails and ore cart | Ore for the smelter |
+| Sunwash sand bank, southeast | Dunes, tidal shallows and breaking waves | Sand for the smelter |
+
+The southern workshops include separate wood, plank and stick depots alongside the sawmill. Farther east are the kiln, chisel bench, block depot, drying racks and smelter. Work orders are available from any location. Accepting one sends the builder along the connecting roads.
+
+- **Roam.** When unassigned, tap or click open ground to walk there, or use the arrow keys or WASD. During a job, the order controls the avatar, including while paused or waiting. Block manual movement on every device until the job stops. Route around structures and let people pass through one another. Fade any structure hiding the local avatar. Pan, zoom or recenter without moving. Travel between stations takes time and counts toward the duration of a job.
+- **Talk.** Send a message once. Everyone in the app can read it in **Global**. Anyone who can see the speaker also sees a bubble above their avatar for six seconds. Keep the latest bubble per speaker, truncate long bubbles and show the full text in the feed. A speech bubble has the same audience as Global. Make that clear at the composer.
+- **Coordinate.** Tap a monument to see its current layer, remaining materials, stock and who is working on each step. A request such as “2 glass needed · 0 in storage” offers **Make glass**. The player chooses whether to change jobs. Announce a finished layer once in Global.
+- **Linger.** Join without choosing a job, pause to watch a placement, or stay after construction finishes. There is no penalty for social time. Completed monuments remain landmarks with a contributor register. The first design has no automatic world reset.
+
+### One piece above each avatar
+
+![A builder carrying one plank above their helmet with the chat bubble above the plank.](monument-square-carry.png)
+
+Each avatar has **one carry slot**. Everyone sees the actual item above the builder’s head as they walk, climb scaffolding or pause. A chat bubble appears above the item. On a phone the job strip also names the load, such as **Carrying 1 plank**.
+
+- Gathering for a chain or collecting from a depot fills an empty slot. The builder cannot collect a second piece until the slot is free.
+- Processing replaces the input in that same slot. A log becomes a plank, then a stick. One brick section counts as a single piece.
+- Placement, scaffold installation or delivery clears the slot. The builder takes separate trips for the stick and plank. A station-only job sends its output directly into the linked bin.
+- Stopping or ending a session returns the held item to shared stock once. On reconnect, restore the item and route together. Taking, carrying and returning an item earn no points.
+
+## One unit fills one cell
+
+Every buildable position has a monument, layer, row, column and required material. One completed unit occupies that entire position. A small-brick unit represents a full section of masonry. A glass unit represents a fitted pane. A beam unit represents one section of frame. There are no fractional cells, multi-cell beams or extra mortar costs.
+
+Each arrow below is a one-for-one conversion. A gathering step creates one raw unit. A successful placement consumes the finished unit.
+
+| Site | Production route | Destination |
+| --- | --- | --- |
+| Pyramid | Gather clay → harden in kiln → square block | Interior |
+| Pyramid | Gather clay → harden in kiln → square block → chisel | Outer edge, corners and cap |
+| Skyscraper | Mine ore → smelt into a metal beam | Frame |
+| Skyscraper | Gather sand → smelt into glass | Windows |
+| Skyscraper | Gather clay → dry on racks → small bricks | Masonry |
+
+The kiln produces a hardened brick called a **square block**. Chiseling consumes that block. The drying racks turn the same raw clay into a different product. A square block cannot substitute for small bricks. The smelter recipe follows the chosen input. Stations support concurrent workers.
+
+### Monument blueprints
+
+| Monument | Base | Layers | Required pieces | Total cells |
+| --- | ---: | ---: | --- | ---: |
+| Pyramid | 150 × 150 | 75 | 551,300 square and 22,500 chiseled | 573,800 |
+| Skyscraper | 35 × 35 | 12 | 2,940 beams, 7,056 small-brick units and 4,704 panes | 14,700 |
+
+**Pyramid.** Inset each tier one tile on all four sides. The widths run from 150 to 148, 146 and so on down to 2. A tier of width n has 4n − 4 chiseled edge pieces and (n − 2)² square interior pieces. Orient each carved face outward. The even base gives a 2 × 2 summit of four chiseled blocks.
+
+**Skyscraper.** Keep the proposed twelve floors. Repeat this five-tile pattern seven times in each direction per floor. The 49 sections together require 245 beams, 588 small-brick units and 392 panes on each floor. Complete all beams first, then allow bricks and glass in either order.
+
+```text
+B G M G B     B = beam
+G M M M G     G = glass
+M M B M M     M = small bricks
+G M M M G
+B G M G B
+```
+
+Only a complete layer unlocks the one above. Automatic placement picks a compatible unfilled cell in row and column order. Show its coordinates, material and access status. The study draws completed layers as exterior surfaces and keeps a cell map only for the current layer. Even the widest pyramid tier needs only 22,500 occupancy bytes. The drawing scales differ between the sites so both fit on a phone.
+
+### Sawmill and depots
+
+| Material | Production | Storage |
+| --- | --- | --- |
+| Wood | Chop one unit at Cedar grove | Wood depot |
+| Planks | One wood → sawmill → one plank | Plank depot |
+| Sticks | One plank → sawmill → one stick | Stick depot |
+
+**Timber → Fill storage** repeats the complete recipe from the grove and walks the output to the chosen depot. **Timber → Single step** keeps a worker at the grove or sawmill, processing one item at a time through the station's linked inventory. Both modes feed the same three shared stock counts. Making a stick consumes a plank. A complete scaffold section from raw resources therefore costs two wood.
+
+### How builders reach every block
+
+The ground layer is accessible from the road. Each higher layer needs a continuous staircase of scaffold sections up the front edge. The pyramid's staircase steps inward with each tier. The tower's rises vertically. No crane is needed.
+
+1. Select the next legal cell and check the route **before** collecting its building material. Use the existing staircase whenever it reaches the required level.
+2. If a link is missing, collect **one stick** at the stick depot. Walk to the highest accessible landing and fit the support in one work tick. The unfinished section cannot be crossed.
+3. Fetch **one plank** at the plank depot. Return to the support and install the deck in one work tick. The completed section opens to all builders. Repeat for any additional missing height.
+4. If either depot is empty, the same builder automatically makes the missing piece. Use existing intermediate stock first, then gather wood and visit the mill if necessary. The builder carries the piece straight to the landing. A paused or stopped job leaves installed supports intact.
+5. Resume the selected construction order. Bring the finished material up the staircase, then cross the completed supporting layer along a row and a column to the target. An installed block has a walkable top. Every empty cell has solid ground or a fully completed floor below. This rule keeps even the last interior cell accessible. Charge travel for the climb, crossing and return trip. Install only after arrival.
+
+One shared section per rise means **74 sections for the pyramid and 11 for the tower** from bare ground. That costs 85 sticks and 85 additional planks, or 170 wood. Scaffolding occupies its own external space and contributes zero monument cells.
+
+In the shared implementation, identify each section by monument and destination layer. Commit an installation only if the previous state still matches (missing → support → complete). If two builders race, the second keeps or returns the unused material and recalculates the route. Recheck access after reconnecting and before placement. Never consume a second piece for an already installed part.
+
+## Idle work
+
+One account runs **one job at a time** across both monuments and all devices. One avatar performs the work in person. It must reach the right station before a work tick can start. Choose a site, a mode and a material or step. Start the order to repeat it until stopped or the monument is complete. Show the next action, its countdown, the item being handled and any reason for waiting.
+
+| Mode | What repeats | Example |
+| --- | --- | --- |
+| Single step | Walk to one station and stay there. Gather into its bin, or convert one stocked input into one stocked output per work tick. | Mine ore only. Harden clay only. Chisel stored square blocks only. |
+| Make & place | Choose a legal target and run the entire route from gathering through placement. Carry intermediate items directly to the next step. | Select Auto for the next legal cell, or limit work to a material such as glass. Only chisel for C. |
+| Fill storage | Run the chosen recipe from its raw source and deposit the finished unit in the final station’s output bin. | Make square blocks, chiseled blocks, beams, small bricks or glass. |
+| Build from storage | Walk to the depot, collect one compatible unit, walk to the monument and place it. Return to the depot for each new unit. | Use any compatible stock, or fit only glass. |
+
+### Walking and work ticks
+
+A job follows **walk → work → carry → walk → work**. Each action has a physical destination. Dig clay at the pit, harden at the kiln, chisel at the bench, dry at the racks, collect ore at the mine or sand at the bank, and smelt at the smelter. Follow the scaffold to the chosen cell before placing. Station bins and the depot share one inventory. A production job can deposit into its local bin. A builder using stock collects the piece at the depot.
+
+**Proposed pace.** Each tick lasts five seconds. Each gathering, processing or placement step takes one full work tick. A walk takes the route length divided by walking speed, rounded up to whole ticks. A builder already in position spends zero ticks on travel. The study moves up to 360 map units per tick, with vertical displacement doubled to account for isometric projection. Screen size and zoom never change travel time. The server would own the route, starting tick, destination and arrival tick. Clients animate between them. Reduced motion can update the position at tick boundaries.
+
+**First chiseled block in the study.** The pyramid opens at tier 33 with access up to tier 32. The builder visits the stick depot, fits the support, fetches a plank and lays the deck. It then gathers clay, hardens it, chisels it and places the block. The test route takes 40 travel ticks and six work ticks, or **3 minutes 50 seconds**. The next block on this tier reuses the staircase. A specialist repeating **Harden clay** stays at the kiln and can finish a block every five seconds while inputs and space last.
+
+**Pause, stop and wait.** Pause freezes the route or work countdown and keeps the item in hand. Resume continues from that position. Stop cancels unfinished work, returns the carried item to shared stock once and releases the avatar on the spot. A new job starts there. A missing input, locked phase or full bin shows the reason for waiting. Keep the assignment and retry when conditions change. A finished monument ends the job. Reconnecting must restore the route and elapsed time without duplicating a pickup or skipping a leg.
+
+**Stock limits.** Show raw clay, ore and sand together, then separate finished bins for each site. The study starts with a target of 20 per bin. Repeating production for storage waits at the target. Treat it as a soft limit so returned items are never lost. Direct production can pass through a full intermediate bin. Stop producing a finished material for storage when stock already covers every remaining use, including future layers. Keep square blocks available as inputs for unfinished chiseled demand.
+
+**Shared work.** Resolve one tick against the same authoritative world for all players. Rotate priority on ties. At depot pickup, atomically move one item from available stock into the builder’s hands. At placement, recheck the target and consume the carried piece, fill the cell, credit the step and advance the layer together. If a target was taken during travel, find another legal match at the site or return the item once. If two people want the last beam, exactly one collects it. The other can try the next valid stocked cell or wait. Never allow negative inventory, duplicate placement credit or indefinite cell reservations.
+
+## Session score and job history
+
+A play session starts when a member enters the square. Opening a second tab rejoins it. A member can see pending work while playing. **End session** posts the score and shows the recap. The NineFold sign-in can remain active.
+
+- Track every completed step, even inside a longer automatic job. Also count completed job iterations. Filling a chiseled bin takes three work ticks plus travel and gives three step records and one finished job iteration. Fitting the stick and laying the plank each earn one work point. The pair completes one scaffold iteration, separate from the construction iteration. Walking, pickup and delivery earn no points. The iteration adds no bonus.
+- Give **one point per successful work step** as the initial balance. Show travel time separately. Stationary specialists can earn more points per minute than builders who travel, so compare those roles in the playtest. Waiting, movement, chat, input selection and failed placement attempts earn zero. Count progress toward a monument only on placement.
+- Record the account, play session, sequence, server tick, job, iteration number, mode, action, input, output, site, target cell when applicable and points. Link all steps of a chain to its iteration. Keep partial iterations identifiable. Derive job counts and totals from these records. Never accept a client score.
+- On close, stop new work, settle completed steps, return carried items and post the session total to the member's cumulative score once. Deduplicate steps by session and sequence and score postings by session. A retry returns the same receipt. Show personal job counts, steps, placements, session points and new total. The public contributor register shows closed totals by display name.
+- As a proposed disconnect rule, maintain one presence lease across devices. If the last connection disappears, suspend work at the last confirmed connection heartbeat and allow 60 seconds to rejoin. Expiry closes the session at its last confirmed tick. Recover abandoned sessions on the next server sweep or access, even if a browser never sends a close event. Sign-out or loss of app access ends participation. No offline production in this draft.
+
+### Example receipt with scaffolding already in place
+
+| Job | Finished iterations | Completed steps | Placed | Points |
+| --- | ---: | --- | ---: | ---: |
+| Fill chiseled storage | 2 | 2 gather, 2 harden, 2 chisel | 0 | 6 |
+| Build from storage | 1 | 1 place | 1 | 1 |
+| Make & place glass, left after smelting | 0 | 1 gather, 1 smelt | 0 | 2 |
+| **Session** | **3** | **9 steps** | **1** | **9** |
+
+The unplaced glass goes to storage. A previous total of 41 becomes 50. Refreshing the receipt still shows 50. The placed block was visible to everyone as soon as it landed.
+
+## NineFold fit
+
+Proposed app key `monument-square`, entry `/modules/monument-square`. Use the existing App store, Home shortcut, theme, menu and administrator grant flow. Show a short first-visit notice before joining. Explain who sees the member's display name, avatar, position, current task, chat and published contributions. Use a game nickname fallback when there is no display name. Keep account IDs and detailed receipts out of public views.
+
+This is a common space with write access through game actions. It needs its own membership rules. The platform's **Shared apps** approvals concern viewing another person's private records. Neither permission should give access to the other. Check the current NineFold session, app grant and request origin for actions. Revalidate ongoing connections and active jobs on revocation. Keep all other apps' data out of the game.
+
+| Phone | Desktop |
+| --- | --- |
+| Keep the map above the job strip. Swap Work orders and Global chat below it. Open Session in a bottom sheet. | Keep the world beside a work panel with a docked chat feed. Allow keyboard movement when unassigned and text controls are unfocused. |
+| Offer a site picker, recenter, large tap targets and a readable current-layer list. | Offer the same site picker and list, hover details, keyboard focus and Enter to confirm. |
+
+Use 44-pixel primary targets, high contrast, visible focus, reduced motion and bubble visibility controls. Provide a text alternative for job state and layer changes. Limit chat length and frequency, render plain text, and offer mute, report and moderator removal. Before launch, set retention rules for chat, reports and individual work records, explain them in NineFold's privacy notice and test revocation.
+
+For an implementation review, start with the existing TypeScript Worker and D1 constraints. The server owns time, stock, scores and cells. Keep transient motion separate from durable work records. Measure an active group's presence, chat traffic and writes before choosing live delivery or scheduling infrastructure. A five-second work tick must never make walking or messages wait five seconds.
+
+## First playtest
+
+1. In the future multiplayer app, join with two granted accounts and a third without access. Verify only the first two see the same sites and chat. Revoke one grant during play.
+2. On a phone, start the chiseled route. Verify the initial trip to the stick depot, then the plank, then the chiseled route. Verify 46 ticks to first placement. Chat in transit and verify one moving bubble and one feed entry. Tap the ground during the walk, work and pause. The route must stay intact. Stop and confirm free walking resumes.
+3. Run a complete pyramid chain on an interior cell and an edge. Verify exactly one extra step for the edge. Complete the cap and check the totals.
+4. Fill all three skyscraper bins. Check that glass waits for the frame. Let two builders compete for the last pane and verify a single debit, cell and credit.
+5. Switch jobs with clay in hand, exhaust stock, replenish it from another account, and resume. Check conservation of items and no points for waiting.
+6. Check a narrow phone, an open keyboard, enlarged text, reduced motion and a desktop. Keep chat, work controls and the session receipt reachable.
+7. Empty all three timber depots. Assign a builder. Verify it makes a stick and a separate plank from two wood, in order, and uses the completed section for the next placement. Stop after fitting a stick and verify the next builder continues with a plank.
+8. Check native fullscreen and the viewport fallback. Pan from grove to shoreline, zoom, switch between chat and work, then follow the avatar. Verify that neither the timer nor position resets.
+9. Follow a loaded builder up the scaffold. Verify one item over the helmet and a chat bubble above it. Pause, resume, install the piece and confirm the slot empties. Stop mid-trip and verify one item returns to stock.
+10. Reproduce the receipt above. Close in two tabs, retry after a lost response and simulate a phone going offline. Verify one score posting and no extra ticks.
+
+**Decisions to test with players.** Is five seconds comfortable for a conversation? Does the group want work to continue after leaving? Once both monuments are finished, should everyone keep the finished square indefinitely or vote to start a new build while preserving the previous record?

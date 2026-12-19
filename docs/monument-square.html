@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Monument Square · NineFold design study</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#193f38;--muted:#567168;--line:#d6dfd5;--green:#146449;--paper:#fffef8}
+body{margin:0;background:#f2f3e9;color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:11px;background:var(--paper);padding:9px 13px;min-width:0}
+button,select{cursor:pointer;font-weight:650}
+button:disabled{opacity:.55;cursor:default}
+button:hover,select:hover{border-color:var(--green);filter:brightness(.97)}
+:focus-visible{outline:3px solid #db6c25;outline-offset:2px}
+.primary{color:white;background:var(--green);border-color:transparent}
+header,main,footer{max-width:680px;margin:auto;padding:0 10px}
+header,.spread,form,.brand{display:flex;align-items:center;gap:8px}
+header,.spread{justify-content:space-between}
+header{padding-top:max(9px,env(safe-area-inset-top));padding-bottom:9px}
+.brand svg{width:32px;height:auto}
+h1,h2,p{margin:0}
+h1{font:700 clamp(19px,5.6vw,27px)/1.1 Georgia,serif;letter-spacing:-.7px}
+h2{font-size:17px}
+small,.hint,footer{font-size:12px;color:var(--muted)}
+.eyebrow,label{font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.session{font-size:13px;padding:7px 10px;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.world,aside,dialog,.chat{background:var(--paper);border:1px solid var(--line);border-radius:17px;overflow:hidden;box-shadow:0 2px 0 #233b2510}
+.world{position:relative;background:#b8d688;isolation:isolate}
+#map{display:block;width:100%;cursor:crosshair;outline-offset:-4px}
+#map[data-busy=true]{cursor:default}
+.badge{position:absolute;background:#fffef8f5;box-shadow:0 2px 6px #0f381e25;border-radius:20px;font-size:11px;padding:5px 9px;top:8px;left:8px;font-weight:700;pointer-events:none}
+.badge:before{content:'';display:inline-block;background:#47a857;width:8px;height:8px;border-radius:50%;margin-right:6px}
+aside{display:grid;gap:10px;padding:12px}
+.job{display:grid;gap:7px}
+#task{font-size:16px;line-height:1.2}
+#countdown{font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums}
+.track{background:#e2ebdc;height:6px;border-radius:6px;overflow:hidden}
+#bar{background:#26815d;height:100%}
+.actions,.tabs,nav{display:flex;gap:7px}
+.actions button,.tabs button,nav button{flex:1;padding:8px 4px;font-size:14px}
+#stop{color:#953d29}
+nav{border-bottom:1px solid var(--line)}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted)}
+nav button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+#orders,.chat{display:grid;gap:10px}
+#orders h2,.chat,.chatting #orders{display:none}
+.chatting .chat{display:grid}
+.tabs button{font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+.tabs span{font-size:12px;margin-left:4px}
+#layer{font-weight:600}
+label{display:block}
+select{width:100%;font-size:16px}
+#binList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bin{text-align:left;display:flex;align-items:center;gap:6px;font-size:13px;padding:6px 8px;line-height:1.15}
+.bin svg{width:21px;height:23px;flex-shrink:0}
+.bin span{flex:1}
+.bin.selected{background:#e8f4e5;border-color:#22865a;box-shadow:0 0 0 1px #22865a}
+.bin small{display:none}
+#route{font-size:13px;line-height:1.55;background:#eef3e6;padding:10px;border-radius:10px}
+#route b{color:#08583f;text-decoration:underline;text-underline-offset:3px}
+#detail{font-size:13px;min-height:1.45em}
+#messages{height:clamp(96px,18dvh,230px);overflow:auto;font-size:14px;overflow-wrap:anywhere;line-height:24px}
+#messages b{margin-right:8px}
+form input{flex:1;background:#f7f8f2;font-size:16px}
+.chat,dialog{padding:14px}
+.chat small{max-width:56%;text-align:right}
+footer{padding-top:12px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+dialog{color:var(--ink);max-width:min(440px,95vw);max-height:92dvh;overflow:auto}
+dialog::backdrop{background:#092f27a6}
+dialog p{margin:12px 0}
+#totals{background:#eef3e6;padding:14px;border-radius:12px;margin:12px 0}
+#receipt{margin-bottom:16px;max-height:34vh;overflow:auto}
+#receipt div{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+#bubble,#greeting{position:absolute;transform:translate(-50%,-100%);background:var(--paper);padding:6px 10px;border-radius:12px;font-size:13px;font-weight:650;max-width:46%;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 2px 4px #18312a44}
+#bubble:after,#greeting:after{content:'';position:absolute;bottom:-6px;left:calc(50% - 4px);border:4px solid transparent;border-top:6px solid var(--paper);border-bottom:0}
+#greeting{top:58%;left:31%}
+@media(max-width:360px){
+ .brand svg,.bin svg{display:none}
+ .session{font-size:12px}
+ .tabs button,.actions button{font-size:12px}
+ .bin{padding:6px}
+ .tabs span{margin-left:1px}
+}
+@media(max-width:520px){
+ #bubble,#greeting{font-size:11px}
+ dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:22px 22px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+}
+@media(min-width:850px){
+ header,main,footer{max-width:1512px;padding-inline:2.5vw}
+ header{padding-block:20px}
+ .brand svg{width:48px}
+ h1{font-size:34px}
+ .eyebrow,label{font-size:11px}
+ .badge{font-size:13px;padding:8px 14px;left:14px;top:14px}
+ .session{font-size:15px;padding:10px 15px}
+ main{grid-template-columns:minmax(0,1fr) clamp(316px,27vw,380px);grid-template-rows:auto 1fr;gap:16px;align-items:start}
+ aside{grid-area:1/2/3/3;padding:18px;gap:16px}
+ nav{display:none}
+ #orders h2,.chatting #orders,.chat{display:grid}
+ .chat{grid-area:2/1/3/2;padding:18px}
+ #messages{height:84px}
+ #orders{gap:12px}
+ #binList{grid-template-columns:1fr}
+ .bin{padding:8px 12px;font-size:14px;gap:10px}
+ .bin small{display:inline}
+ .bin svg{width:25px;height:25px}
+ .job{background:#eaf1e4;padding:14px;border-radius:14px;gap:10px}
+ .track{background:#ccdcca}
+ .hint,small,footer{font-size:13px}
+}
+#map{aspect-ratio:1.41;touch-action:none;user-select:none;cursor:grab}
+#map:active{cursor:grabbing}
+#expand{position:absolute;top:8px;right:8px}
+.camera{position:absolute;bottom:8px;left:8px;right:8px;display:flex;gap:5px;pointer-events:none}
+.camera button,.camera select,#expand{pointer-events:auto;font-size:13px;border:0;background:#fffef8f5;box-shadow:0 2px 6px #17382c35;padding:6px 10px}
+.camera select{flex:1;max-width:175px}
+.camera button{min-width:44px}
+.camera #plus,.camera #minus{font-size:20px}
+#access{font-size:13px;line-height:1.55;border-top:1px solid var(--line);padding-top:8px}
+#access strong{display:block}
+#legend{margin-left:auto;background:#173f38db;color:white;align-self:center;border-radius:20px;padding:6px 12px;font-size:12px}
+.tabs button{line-height:1.25}
+.tabs span{display:block;margin-left:0}
+#jump{font-size:16px}
+#skip{font-size:12px}
+@media(max-width:620px){#legend{display:none}.camera button,.camera select{padding-inline:7px}.actions{gap:4px}.actions button{font-size:12px}}
+@media(min-width:850px){#map{aspect-ratio:1.58}}
+body.full{overflow:hidden}
+body.full main{position:fixed;inset:0;max-width:none;padding:0;display:block;background:#b8d688;overflow:hidden}
+body.full .world{position:absolute;inset:0;border:none;border-radius:0}
+body.full #map{height:100%;aspect-ratio:auto}
+body.full header,body.full footer{display:none}
+body.full .camera{bottom:calc(68px + env(safe-area-inset-bottom))}
+#drawer{display:none}
+body.full #drawer{display:flex;position:absolute;align-items:center;justify-content:space-between;bottom:max(9px,env(safe-area-inset-bottom));left:10px;right:10px;max-width:480px;background:var(--ink);color:white;z-index:3;gap:10px}
+body.full aside,body.full .chat{display:none}
+body.full.open aside,body.full.open main.chatting .chat{display:grid;position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:8px;width:min(380px,calc(100% - 16px));max-height:calc(100dvh - 130px);overflow-y:auto;gap:10px;padding:12px}
+body.full.open main.chatting aside{display:none}
+body.full.open nav{display:flex}
+body.full.open .camera{display:none}
+#backWork{display:none}
+#review{display:none}body.full #review,body.full #backWork{display:block}
+body.full #expand,body.full .badge{top:max(8px,env(safe-area-inset-top))}
+#drawer span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.full #orders h2{display:none}
+body.full.open .chat{align-content:start}
+body.full #drawer b{white-space:nowrap}
+.camera #follow{font-size:12px}
+#drawer{overflow:hidden}
+body.full #binList{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.full .bin small{display:none}
+body.full .bin{padding:6px;gap:5px}
+</style>
+<header>
+ <div class="brand">
+  <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+   <path fill="#175742" d="M24 0 46 12V36L24 48 2 36V12Z"/>
+   <path fill="#90c095" d="M6 22 24 32 42 22V31L24 41 6 31Z"/>
+   <path fill="#ffca64" d="m6 22 18-10 18 10-18 10Z"/>
+   <path fill="#db8538" d="m14 14 10 5 10-5v8l-10 5-10-5Z"/>
+   <path fill="#fff1b7" d="m14 14 10-6 10 6-10 5Z"/>
+  </svg>
+  <div><div class="eyebrow">NineFold · Design study</div><h1>Monument Square</h1></div>
+ </div>
+ <button class="session" id="session">Session · <span id="points">0 pts</span></button>
+</header>
+<main>
+  <div class="world">
+   <svg id="map" viewBox="0 0 3200 1900" tabindex="0" role="group" aria-label="Isometric plaza. Tap or use arrow keys to roam when off duty. Assigned builders walk automatically.">
+    <g id="land"></g><g id="buildings"></g><g id="trail"></g><g id="crowd"></g><g id="me"></g>
+   </svg>
+   <div class="badge">4 online</div>
+   <button id="expand">Full screen</button>
+   <div class="camera">
+    <select id="jump" aria-label="View a location">
+     <option value="hub">Plaza</option><option value="all">World map</option>
+     <option value="pyramid">Pyramid</option><option value="tower">Skyscraper</option>
+     <option value="wood">Forest</option><option value="P">Sawmill</option>
+     <option value="clay">Clay pit</option><option value="ore">Ore mine</option><option value="sand">Sand bank</option>
+     <option value="B">Smelter</option><option value="S">Kiln</option><option value="M">Drying racks</option>
+     <option value="depot">Block depot</option><option value="pan">Custom view</option>
+    </select>
+    <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+    <button id="follow">Follow</button><span id="legend">Drag to explore</span>
+   </div>
+   <div id="greeting">Planks?</div>
+   <div id="bubble" hidden></div>
+  </div>
+ <button id="drawer"><b>Controls</b><span></span></button>
+ <aside>
+  <div class="job">
+   <div class="spread"><b id="task" aria-live="polite"></b><small id="countdown"></small></div>
+   <div class="track"><div id="bar"></div></div>
+   <div class="hint" id="detail"></div>
+  </div>
+  <div class="actions">
+   <button class="primary" id="run">Start job</button>
+   <button id="stop" hidden>Stop job</button>
+   <button id="tick">Tick</button><button id="skip">Next step</button>
+  </div>
+  <nav aria-label="Square panels">
+   <button id="workTab" aria-pressed="true" aria-controls="orders">Work orders</button>
+   <button id="chatTab" aria-pressed="false" aria-controls="chat">Global chat</button>
+  </nav>
+  <div id="orders">
+   <h2>Work orders</h2>
+   <div class="tabs"><button id="pyramid">Pyramid <span></span></button><button id="tower">Skyscraper <span></span></button><button id="timber">Timber<span>Depots</span></button></div>
+   <div class="spread"><label for="mode">Automation</label><small id="layer"></small></div>
+   <select id="mode">
+    <option value="chain">Make &amp; place</option>
+    <option value="stock">Fill storage</option>
+    <option value="build">Build from storage</option>
+    <option value="step">Single step</option>
+   </select>
+   <div class="spread"><label id="binLabel">Material</label><small>Shared stock</small></div>
+   <div id="binList" role="group" aria-labelledby="binLabel"></div>
+   <div id="route"></div><div id="access"></div><button id="review">Review session</button>
+  </div>
+ </aside>
+ <div class="chat" id="chat">
+  <div class="spread"><h2>Global chat</h2><small>Also shown above your avatar</small></div>
+  <button id="backWork">Back to work orders</button>
+  <div id="messages" role="log" aria-label="Global messages"></div>
+  <form id="chatForm"><input aria-label="Message everyone in the square" maxlength="160" placeholder="Say something to everyone…" required autocomplete="off"><button class="primary">Send</button></form>
+ </div>
+</main>
+<footer>Local study · Sample players. Tick advances five seconds. Next step skips the current walk or action. Drag to explore. Reload to reset.</footer>
+<dialog id="summary">
+ <div class="spread"><h2 id="heading">Your session</h2><button id="close" aria-label="Close">Close</button></div>
+ <div id="totals"></div>
+ <div id="receipt"></div>
+ <p class="hint" id="note"></p>
+ <button class="primary" id="finish">End session &amp; post score</button>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+function panel(chat){
+ document.querySelector('main').classList.toggle('chatting',chat);
+ $('chatTab').setAttribute('aria-pressed',chat);
+ $('workTab').setAttribute('aria-pressed',!chat);
+ if(chat)$('messages').scrollTop=$('messages').scrollHeight;
+}
+$('backWork').onclick=()=>panel(false);
+$('chatTab').onclick=()=>panel(true);
+$('workTab').onclick=()=>panel(false);
+const colors={
+ wood:['#f5cb91','#996035','#66371e'],P:['#ffd69b','#c88749','#965b33'],T:['#dbb380','#a56636','#69421e'],
+ S:['#ffdf95','#edb565','#c88946'], C:['#ffe9aa','#f4bd63','#cd8843'],
+ M:['#ffb48c','#d67750','#ac5339'], G:['#b4f1ed','#75ccda','#4397af'],
+ B:['#91a7ad','#526c7c','#2e4e63'], clay:['#f5b08c','#d47a58','#a45341'],
+ sand:['#fff3c9','#f4d18c','#cf9b51'], ore:['#a4a8ba','#7a7e8d','#575d6b']
+};
+const poly=(points,fill,stroke='none',width=1)=>'<polygon points="'+points.map(p=>p.join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-linejoin="round" stroke-width="'+width+'"/>';
+const rect=(x,y,w,h,fill,r=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'"/>';
+const oval=(x,y,w,h,fill)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+fill+'"/>';
+const line=(x,y,X,Y,c,w=2)=>'<path d="M'+x+' '+y+' L'+X+' '+Y+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+const label=(x,y,t,c,s=16)=>'<text text-anchor="middle" x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+s+'" font-weight="700">'+t+'</text>';
+const diamond=(x,y,w,h,c,edge)=>poly([[x-w,y],[x,y-h],[x+w,y],[x,y+h]],c,edge);
+function cube(x,y,w,h,z,pal,edge='#35271333'){
+ const [t,l,r]=pal;
+ return poly([[x-w,y-z],[x,y+h-z],[x,y+h],[x-w,y]],l,edge)+
+ poly([[x+w,y-z],[x,y+h-z],[x,y+h],[x+w,y]],r,edge)+diamond(x,y-z,w,h,t,edge);
+}
+let seed=167;
+function random(){seed=(seed*16807)%2147483647;return seed/2147483647}
+function tree(x,y,s){
+ let a=oval(10,0,33,12,'#325b4738')+cube(0,0,7,4,36,['#915937','#a26a43','#6a4d34']);
+ const leaves=random()>.48?['#95c957','#66a44d','#41834b']:['#7dbb60','#419658','#2d7754'];
+ for(const [w,z,h] of [[30,24,24],[23,47,19],[15,65,13]])a+=cube(0,-z,w,w/2,h,leaves,'#397c4422');
+ return '<g transform="translate('+x+' '+y+') scale('+s+')">'+a+'</g>';
+}
+const stations={
+ wood:['Cedar grove',440,500],clay:['Clay pit',1580,395],ore:['Ore mine',2680,510],sand:['Sand bank',2740,1510],
+ S:['Kiln',1240,1310],C:['Chisel bench',1410,1310],M:['Drying racks',1850,1310],
+ B:['Smelter',2080,1310],depot:['Block depot',1630,1310],
+ P:['Sawmill',760,1420],woodBin:['Wood depot',550,1420],PBin:['Plank depot',920,1420],TBin:['Stick depot',1070,1420],
+ pyramid:['Pyramid',1280,974],tower:['Skyscraper',1915,947]
+};
+stations.T=stations.P;
+stations.G=stations.B;
+const avenue=1100;
+function sign(x,y,t){
+ const w=t.length*10+26;
+ return rect(x-w/2,y-23,w,33,'#193f38e8',13)+label(x,y,t,'#fffbea',17);
+}
+function scene(){
+ let grass=rect(0,0,320,160,'#bdda86');
+ for(let i=0;i<80;i++){
+  const x=random()*320,y=random()*160;
+  grass+=line(x,y,x-3,y-5,'#91bd60')+line(x,y,x+2,y-4,'#91bd60');
+  if(i%3===0)grass+=oval(x-3,y-5,3,2,i%2?'#fffbd9':'#ffaf55');
+ }
+ let a='<defs><pattern id="grass" width="320" height="160" patternUnits="userSpaceOnUse">'+grass+'</pattern>';
+ a+='<pattern id="pave" width="64" height="32" patternUnits="userSpaceOnUse">'+rect(0,0,64,32,'#efdaad')+diamond(32,16,32,16,'#f6e5bb','#dbc89e')+'</pattern>';
+ for(let i=0;i<5;i++)a+='<g id="tree'+i+'">'+tree(0,0,.7+random()*.8)+'</g>';
+ a+='</defs>'+rect(0,0,3200,1900,'url(#grass)');
+ const pine=(x,y)=>'<use href="#tree'+Math.floor(random()*5)+'" x="'+x+'" y="'+y+'"/>';
+ for(let y=45;y<1930;y+=50)for(let x=12;x<3200;x+=60){
+  const scatter=random()<.37||x<110||x>3070||y<130||y>1750;
+  if(!scatter||Math.abs(y-avenue)<130||Math.abs(x-1590)+2*Math.abs(y-1080)<700)continue;
+  if(Object.values(stations).some(([,sx,sy])=>Math.abs(x-sx)<82&&y>Math.min(sy,avenue)-25&&y<Math.max(sy,avenue)+75))continue;
+  a+=pine(x+random()*36,y+random()*28);
+ }
+ for(const x of [997,1070,2200,2280])for(const y of [995,1220])a+=pine(x,y);
+ a+=rect(265,1045,2690,116,'url(#pave)',52)+diamond(1600,1080,620,285,'url(#pave)');
+ for(const [,x,y] of new Set(Object.values(stations))){
+  a+=rect(x-43,Math.min(y,avenue),86,Math.abs(avenue-y),'url(#pave)');
+  a+=diamond(x,y,124,62,'url(#pave)');
+ }
+ for(const [x,y] of [[1280,840],[1915,860]])a+=diamond(x,y,275,138,'url(#pave)');
+ // A stream, red terraced banks and a cart of wet clay.
+ a+=oval(1550,265,280,113,'#da9a62')+oval(1550,265,242,94,'#b76343')+oval(1550,265,207,75,'#df8057');
+ a+=oval(1555,270,156,56,'#5cb9b3')+oval(1550,273,130,47,'#80d6c6');
+ for(let i=0;i<20;i++){
+  const x=1440+random()*195,y=257+random()*32;
+  a+=line(x,y,x+20,y,'#aff0d8',3);
+ }
+ for(let i=0;i<18;i++)a+=cube(1350+i*24,323+Math.sin(i/18*Math.PI)*35,23,11,12+random()*18,colors.clay);
+ for(const x of [1380,1410,1695,1727])for(let i=0;i<5;i++)a+=line(x,300,x-11+i*5,270+random()*22,'#548547',4);
+ a+=sign(1560,169,'Redbank clay pit');
+ // Forest clearings, stumps, cut logs and timber stacks.
+ const logs=(x,y,n)=>{
+  let pile='';
+  for(let i=0;i<n;i++){
+   const h=y-i*14;
+   pile+=line(x,h,x+62,h-29,'#84472b',17)+line(x,h-3,x+62,h-32,'#bd7950',6);
+   pile+=oval(x,h,9,10,'#f5cb91')+oval(x,h,5,6,'#a16a38')+oval(x,h,3,4,'#f5cb91');
+  }
+  return pile;
+ };
+ a+=oval(456,392,210,119,'#d7c480');
+ for(let i=0;i<12;i++)a+=pine(215+i*43,295+Math.abs(6-i)*18);
+ for(const [x,y] of [[333,426],[430,385],[530,411],[610,462]]){
+  a+=oval(x,y,28,12,'#805030')+rect(x-22,y-24,44,25,'#996035')+oval(x,y-24,22,10,'#f2cd96')+oval(x,y-24,13,6,'#bf8650')+oval(x,y-24,9,4,'#f2cd96');
+ }
+ a+=line(433,364,458,326,'#764223',6)+rect(425,355,24,12,'#4d6774',3)+logs(469,485,3)+logs(270,475,2)+sign(440,224,'Cedar grove');
+ // Ore tunnel with a braced portal and mine rails.
+ for(let j=0;j<3;j++)for(let i=0;i<7;i++){
+  const x=2450+i*74+j*16,y=306+j*48;
+  a+=cube(x,y,72,36,55+random()*95,colors.ore);
+ }
+ a+=rect(2602,285,151,134,'#293441',42)+rect(2617,300,120,113,'#15222a',35);
+ for(const x of [2602,2740])a+=rect(x,287,17,134,'#87512e')+rect(x+3,292,5,125,'#de9d57');
+ a+=rect(2587,277,187,20,'#b97743')+rect(2629,310,13,26,'#ffb83c',4);
+ for(let i=0;i<7;i++)a+=line(2628-i*6,386+i*13,2700-i*6,386+i*13,'#845636',8);
+ for(const x of [2640,2690])a+=line(x,380,x-45,477,'#788793',6);
+ a+=cube(2770,471,44,22,31,colors.B)+cube(2770,438,25,12,17,colors.ore)+sign(2670,157,'Iron hollow');
+ // Dunes, tidal pools, foamy water and umbrellas of reed grass.
+ a+=oval(2750,1670,450,190,'#f6d797')+oval(2820,1745,404,138,'#f7f6cf')+oval(2825,1750,399,131,'#75d3d4')+oval(2870,1780,365,110,'#44aaa9');
+ for(let i=0;i<28;i++){
+  const x=2530+random()*540,y=1690+random()*78;
+  a+=line(x,y,x+26,y,'#c1f3de',3);
+ }
+ for(const [x,y] of [[2560,1594],[2650,1625],[2890,1565],[2960,1610]]){
+  for(let i=0;i<4;i++)a+=cube(x,y-13*i,76-i*16,38-i*8,14,colors.sand,'#e6bb76');
+ }
+ a+=sign(2740,1600,'Sunwash sand bank');
+ // Workshop strip and labeled storage.
+ for(const [x,y,m] of [[1240,1400,'M'],[2080,1400,'B']]){
+  a+=cube(x,y,62,31,10,colors.ore)+cube(x,y-10,52,26,54,colors[m])+cube(x,y-64,37,18,14,colors[m])+cube(x,y-78,18,9,40,colors.ore)+diamond(x,y-118,14,7,'#482b21');
+  a+=rect(x-39,y-36,29,34,'#592e28',6)+rect(x-35,y-30,20,23,'#fc7e24',4)+rect(x-29,y-22,9,14,'#ffe485',3);
+ }
+ a+=cube(1410,1390,46,23,26,colors.P)+cube(1410,1362,21,10,18,colors.S)+line(1411,1353,1424,1320,'#506478',6)+line(1415,1320,1433,1326,'#354658',7);
+ for(const [x,m] of [[1580,'S'],[1630,'G'],[1680,'B'],[1820,'M'],[1880,'M']]){
+  a+=cube(x,1390,35,17,14,colors.P);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)a+=cube(x+(i-j)*11,1374+(i+j)*5.5,10,5,m==='M'?9:20,colors[m]);
+ }
+ for(const key of ['S','C','M','B','depot'])a+=sign(stations[key][1],1450,stations[key][0]);
+ a+=cube(760,1540,89,44,80,colors.P)+cube(760,1455,100,50,12,colors.M);
+ a+=rect(701,1494,45,68,'#503928')+logs(658,1550,2)+oval(780,1533,34,34,'#d6e0e0')+oval(780,1533,26,26,'#89a4a8');
+ for(let i=0;i<12;i++){
+  const r=i*Math.PI/6;
+  a+=line(780+Math.cos(r)*29,1533+Math.sin(r)*29,780+Math.cos(r+.13)*38,1533+Math.sin(r+.13)*38,'#d6e0e0',6);
+ }
+ a+=oval(780,1533,9,9,'#354658')+logs(505,1530,5);
+ for(let i=0;i<6;i++)a+=cube(920,1530-i*10,50,24,9,colors.P);
+ for(let i=0;i<12;i++)a+=line(1031+(i%4)*10,1530-Math.floor(i/4)*9,1084+(i%4)*10,1503-Math.floor(i/4)*9,i%2?'#905425':'#d18b4d',6);
+ for(const k of ['woodBin','P','PBin','TBin'])a+=sign(stations[k][1],1610,stations[k][0]);
+ return a;
+}
+$('land').innerHTML=scene();
+// One carried unit follows its owner's transform, including on stairs.
+const units={S:'square block',C:'chiseled block',B:'metal beam',G:'glass pane',M:'brick section',
+ clay:'clay',ore:'ore',sand:'sand',wood:'log',P:'plank',T:'stick'};
+function cargo(m){
+ if(!m)return '';
+ const [top,left,right]=colors[m];
+ let piece;
+ switch(m){
+  case 'wood':
+   piece=line(-13,6,13,-6,right,17)+line(-13,4,13,-8,left,9)+oval(-13,6,8,8,top)+oval(-13,6,4,4,left);
+   break;
+  case 'T':
+   piece=line(-17,8,17,-8,'#543722',9)+line(-17,7,17,-9,'#d4954d',5)+oval(-17,8,3,3,top);
+   break;
+  case 'P': case 'B':
+   piece=poly([[-22,6],[9,-10],[22,-4],[22,3],[-9,19],[-22,13]],right,'#503921')
+    +poly([[-22,6],[9,-10],[22,-4],[-9,12]],top,'#503921')
+    +poly([[-9,12],[22,-4],[22,3],[-9,19]],left,'#503921');
+   if(m==='B')piece+=line(-8,18,22,3,top,3);
+   break;
+  case 'G':
+   piece=poly([[-15,-8],[14,-15],[14,9],[-15,16]],left,'#286582',3)
+    +line(-9,6,1,-7,'white',3)+line(0,7,10,-6,top,3);
+   break;
+  case 'sand': case 'ore': case 'clay':
+   piece=poly([[-17,5],[-10,-9],[2,-14],[14,-7],[18,8],[0,15]],left,right,2)
+    +poly([[-17,5],[-10,-9],[2,-14],[14,-7],[-2,1]],top)
+    +poly([[-2,1],[14,-7],[18,8],[0,15]],right);
+   break;
+  default:
+   piece=cube(0,9,17,8,18,colors[m],'#7a4c26');
+   if(m==='C')piece+=line(-12,-2,-6,1,'#935126',3)+line(6,1,12,-2,'#935126',3);
+   if(m==='M')piece+=line(-17,0,0,8,'#ffe0ae')+line(0,8,17,0,'#ffe0ae');
+ }
+ return '<g data-material="'+m+'" transform="translate(0 -79)" role="img" aria-label="Carrying one '+units[m]+'"><title>1 × '+units[m]+'</title>'+piece+'</g>';
+}
+function worker(x,y,hat,shirt,name,item){
+ let a=oval(2,0,18,6,'#35442c46')+rect(-10,-13,8,14,'#303a43',2)+rect(2,-13,8,14,'#303a43',2)
+ +rect(-13,-28,26,15,shirt,4)+rect(-15,-21,5,10,'#edac76',2)+rect(10,-21,5,10,'#edac76',2)
+ +rect(-8,-27,4,14,'#ffffffaa')+rect(4,-27,4,14,'#ffffffaa')
+ +rect(-12,-44,24,19,'#ffcb94',5)+rect(-13,-42,5,11,'#664032',2)
+ +rect(-4,-36,3,5,'#342c25',1)+rect(6,-36,3,5,'#342c25',1)
+ +rect(-13,-53,26,14,hat,6)+rect(-15,-43,32,5,hat,2)+rect(-3,-55,6,13,'#ffffff4d',2)
+ +rect(-24,6,48,20,'#183b31de',9)+label(0,21,name,'white',14);
+ return '<g transform="translate('+x+' '+y+')">'+a+cargo(item)+'</g>';
+}
+$('crowd').innerHTML=worker(1420,1110,'#dd6651','#36a683','Mira','C')+worker(1750,1110,'#4e86cf','#4b7fbb','Theo','P')+worker(1650,944,'#e9b938','#b976a8','Ari','G');
+$('me').innerHTML=oval(0,0,25,10,'#ffffffcb')+oval(0,0,21,7,'#ebac38')+worker(0,0,'#ff912a','#ed7036','You')+'<g id="load"></g>';
+const names={S:'Square block',C:'Chiseled block',B:'Metal beam',G:'Glass',M:'Small bricks',clay:'Clay',ore:'Ore',sand:'Sand',wood:'Wood',P:'Planks',T:'Sticks'};
+const tools={S:'Harden clay',C:'Chisel block',B:'Smelt ore',G:'Smelt sand',M:'Dry clay',clay:'Gather clay',ore:'Mine ore',sand:'Gather sand',depot:'Collect stock',place:'Place',wood:'Chop wood',P:'Saw planks',T:'Cut sticks',woodBin:'Collect wood',PBin:'Collect plank',TBin:'Collect stick',post:'Fit stick',deck:'Lay plank',store:'Store timber'};
+const recipes={S:['clay','S'],C:['clay','S','C'],B:['ore','B'],G:['sand','G'],M:['clay','M'],wood:['wood'],P:['wood','P'],T:['wood','P','T']};
+const stock={S:2,C:4,B:5,G:3,M:8,clay:6,ore:5,sand:2,wood:4,P:3,T:2};
+const sites=[
+ {key:'pyramid',x:1280,y:840,w:1.5,h:2.4,base:150,levels:75,z:32,counts:{S:551300,C:22500}},
+ {key:'tower',x:1915,y:860,w:3.8,h:24,base:35,levels:12,z:6,counts:{B:2940,M:7056,G:4704}}
+];
+function side(b,z=b.z){return b.base-(b.key==='tower'?0:z*2)}
+function kind(b,i,j){
+ if(b.key==='pyramid')return Math.min(i,j)===0||Math.max(i,j)===side(b)-1?'C':'S';
+ const x=i%5-2,y=j%5-2;
+ return Math.abs(x*y)===4||(!x&&!y)?'B':Math.abs(x*y)===2?'G':'M';
+}
+function newLayer(b){
+ const n=side(b);
+ b.cells=new Uint8Array(n*n);
+ b.left=b.cells.length;
+ b.beams=b.key==='tower'?245:0;
+}
+function fill(b,k,m){
+ b.cells[k]=1;
+ b.left--;b.counts[m]--;b.built++;
+ if(m==='B')b.beams--;
+ if(!b.left&&++b.z<b.levels)newLayer(b);
+}
+for(const b of sites){
+ b.total=Object.values(b.counts).reduce((a,c)=>a+c);
+ for(let z=0;z<b.z;z++){
+  const n=side(b,z);
+  if(b.key==='pyramid'){b.counts.C-=4*n-4;b.counts.S-=(n-2)**2}
+  else {b.counts.B-=245;b.counts.G-=392;b.counts.M-=588}
+ }
+ b.built=b.total-Object.values(b.counts).reduce((a,c)=>a+c);
+ b.access=b.z-1;b.post=false;
+ newLayer(b);
+}
+function targetFor(b,m,fromStock){
+ const n=side(b);
+ for(let k=0;k<b.cells.length;k++){
+  if(b.cells[k])continue;
+  const i=Math.floor(k/n),j=k%n,type=kind(b,i,j);
+  if((b.beams&&type!=='B')||(m!=='auto'&&m!==type)||(fromStock&&!stock[type]))continue;
+  return {i,j,k,m:type,z:b.z};
+ }
+}
+function tile(b,i,j){
+ const {x,y,w,z,h}=b;
+ return [x+(i-j)*w,y-z*h+(i+j-side(b)+1)*w/2];
+}
+function landing(b,z){
+ return [b.x,b.y+side(b,z)*b.w/2-z*b.h+5];
+}
+function draw(){
+ let a='';
+ for(const b of sites){
+  const {x,y,w,h,z}=b,high=b.key==='tower',r=b.base*w;
+  a+=diamond(x+11,y+10,r+18,r/2+10,'#38573636')+cube(x,y+5,r+10,r/2+5,6,['#d8c6a9','#c5ab8e','#9e886e']);
+  // Completed floors are a shell. Only the active surface needs a cell map.
+  for(let l=0;l<z;l++){
+   const radius=side(b,l)*w,v=y-l*h;
+   a+=cube(x,v,radius,radius/2,h,high?colors.B:colors.C,'#6a502b42');
+   if(high){
+    for(const dir of [-1,1])for(let f=0;f<35;f++){
+     const u=x+dir*f*w,t=v+radius/2-f*w/2;
+     const m=kind(b,34,34-f);
+     a+=poly([[u,t],[u+dir*w,t-w/2],[u+dir*w,t-w/2-h+2],[u,t-h+2]],colors[m][dir===1?2:1]);
+     if(m==='G')a+=line(u,t-h+6,u+dir*w,t-h+11,'#ccfafa',1);
+    }
+   }else if(l%5===0){
+    for(let i=-radius+16;i<radius;i+=16)a+=line(x+i,v+(radius-Math.abs(i))/2,x+i,v+(radius-Math.abs(i))/2-h,'#b67737',1);
+   }
+  }
+  if(z<b.levels){
+   const n=side(b),v=y-z*h;
+   a+=diamond(x,v,n*w,n*w/2,high?'#c3d6d4':'#f9d991','#836744');
+   for(let i=1;i<n;i++)for(const d of [-1,1])a+=line(x+d*i*w,v-(n-i)*w/2,x-d*(n-i)*w,v+i*w/2,'#76583155',.55);
+   // Combine adjacent cells of one material into strips, even on a 150-wide tier.
+   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    if(!b.cells[i*n+j])continue;
+    const m=kind(b,i,j),start=j;
+    while(j+1<n&&b.cells[i*n+j+1]&&kind(b,i,j+1)===m)j++;
+    const [u,t]=tile(b,i,start),[end,e]=tile(b,i,j);
+    a+=poly([[u,t-w/2],[u+w,t],[end,e+w/2],[end-w,e]],colors[m][1]);
+   }
+  }
+  for(let l=0;l<b.access+(b.post?1:0);l++){
+   const [u,v]=landing(b,l),[,t]=landing(b,l+1);
+   for(const d of [-1,1])a+=line(u+d*13,v,u+d*13,t,'#865332',4);
+   if(l<b.access){
+    a+=line(u-13,v,u+13,t,'#784a2b',2)+line(u-13,t,u+13,v,'#784a2b',2);
+    a+=line(u-18,t,u+18,t,'#ffd28c',3);
+   }
+  }
+  a+=sign(x,y+r/2+48,(high?'Skyscraper':'Pyramid')+' · '+b.base+'×'+b.base);
+  $(b.key).querySelector('span').textContent=Math.floor(100*b.built/b.total)+'%';
+ }
+ $('buildings').innerHTML=a;
+}
+const speed=360,seconds=5;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let px=1580,py=1120,exitPath=[];
+const distance=([x,y],[u,v])=>Math.hypot(u-x,2*(v-y));
+function routeTo(key,target){
+ const [,x,y]=stations[key];
+ const points=[[px,py]],add=p=>{if(distance(points.at(-1),p)>.001)points.push(p)};
+ const b=sites.find(b=>b.key===key);
+ const access=b?[landing(b,b.access)]:[];
+ if(target){
+  // The tier below is complete. Walk across it one row then one column.
+  const n=side(b);
+  access.push(tile(b,n-1,n-1),tile(b,target.i,n-1),tile(b,target.i,target.j));
+ }
+ const direct=b&&exitPath.length&&exitPath.at(-1)[0]===x;
+ if(direct&&distance([px,py],access[0])<.001){
+  for(const p of access)add(p);
+ }else{
+  for(const p of exitPath)add(p);
+  const last=points.at(-1);
+  if(last[0]!==x || (last[1]-avenue)*(y-avenue)<0){
+   add([last[0],avenue]);add([x,avenue]);
+  }
+  add([x,y]);
+  for(const p of access)add(p);
+ }
+ const lengths=points.slice(1).map((point,i)=>distance(point,points[i]));
+ const length=lengths.reduce((sum,n)=>sum+n,0);
+ return {points,lengths,length,ticks:Math.ceil(length/speed),access:b?[...access].reverse().concat([[x,y]]):[]};
+}
+function along(route,fraction){
+ if(fraction>=1)return {point:route.points.at(-1),remaining:[]};
+ let left=route.length*fraction;
+ for(const [i,n] of route.lengths.entries()){
+  if(left<n)return {point:route.points[i].map((v,j)=>v+(route.points[i+1][j]-v)*left/n),remaining:route.points.slice(i+1)};
+  left-=n;
+ }
+ return {point:route.points.at(-1),remaining:[]};
+}
+const map=$('map'),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+let cx=1590,cy=981,viewWidth=1240,tracking=false;
+function camera(){
+ const ratio=map.clientHeight/map.clientWidth;
+ const w=$('jump').value==='all'?Math.max(3200,1900/ratio):Math.min(viewWidth,1900/ratio),h=w*ratio;
+ if(tracking){cx=px;cy=py-30}
+ const left=w>=3200?(3200-w)/2:clamp(cx-w/2,0,3200-w);
+ const top=h>=1900?(1900-h)/2:clamp(cy-h/2,0,1900-h);
+ map.setAttribute('viewBox',[left,top,w,h].join(' '));
+ if($('follow').textContent!==(tracking?'Following':'Follow'))$('follow').textContent=tracking?'Following':'Follow';
+ $('follow').setAttribute('aria-pressed',tracking);
+ positionBubble();
+}
+function positionBubble(){
+ const v=map.viewBox.baseVal;
+ for(const [id,x,y] of [['greeting',1420,1110],['bubble',px,py]]){
+  const el=$(id);
+  if(el.hidden)continue;
+  el.style.left=(x-v.x)/v.width*100+'%';
+  const hasItem=id==='greeting'||$('load').childElementCount>0;
+  el.style.top='calc('+((y-(hasItem?96:55)-v.y)/v.height*100)+'% - 8px)';
+ }
+}
+function move(x,y){
+ px=x;py=y;
+ $('me').setAttribute('transform','translate('+px+' '+py+')');
+ if(tracking)camera();else positionBubble();
+}
+move(px,py);
+new ResizeObserver(camera).observe(map);
+function jump(k){
+ tracking=false;
+ if(k==='hub'){cx=1590;cy=981;viewWidth=1240}
+ else if(k==='all'){cx=1600;cy=950;viewWidth=Math.max(3200,1900*map.clientWidth/map.clientHeight)}
+ else if(stations[k]){
+  const [,x,y]=stations[k];
+  cx=x;cy=y+(k==='ore'?-175:y<avenue?-120:90);viewWidth=k==='P'?940:795;
+ }
+ camera();
+}
+$('jump').onchange=e=>jump(e.target.value);
+$('follow').onclick=()=>{tracking=!tracking;$('jump').value='pan';if(tracking)viewWidth=790;camera()};
+function zoom(f){
+ viewWidth=clamp(Math.min(map.viewBox.baseVal.width,1900*map.clientWidth/map.clientHeight)*f,340,3300);
+ $('jump').value='pan';camera();
+}
+$('plus').onclick=()=>zoom(.75);
+$('minus').onclick=()=>zoom(1/.75);
+let drag;
+map.onpointerdown=e=>{
+ map.setPointerCapture(e.pointerId);
+ drag={x:e.clientX,y:e.clientY,cx,cy,pan:false};
+};
+map.onpointermove=e=>{
+ if(!drag)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(Math.hypot(dx,dy)>6)drag.pan=true;
+ if(drag.pan){
+  tracking=false;$('jump').value='pan';
+  cx=clamp(drag.cx-dx*map.viewBox.baseVal.width/map.clientWidth,0,3200);
+  cy=clamp(drag.cy-dy*map.viewBox.baseVal.width/map.clientWidth,0,1900);
+  camera();
+ }
+};
+map.onpointercancel=()=>drag=null;
+map.onpointerup=e=>{
+ if(drag&&!drag.pan&&!assigned){
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());
+  roam(p.x,p.y);
+ }
+ drag=null;
+};
+function roam(x,y){
+ if(assigned)return;
+ // The boulevard and its branches form the walkable area.
+ const nearest=Object.values(stations).filter(([,u,v])=>(y-avenue)*(v-avenue)>0).sort((a,b)=>Math.abs(a[1]-x)-Math.abs(b[1]-x))[0];
+ if(nearest&&Math.abs(y-avenue)>60){
+  x=nearest[1];y=clamp(y,Math.min(avenue,nearest[2]),Math.max(avenue,nearest[2]));
+ }else{x=clamp(x,300,2900);y=clamp(y,1050,1150)}
+ stations.roam=['Plaza',x,y];
+ const path=routeTo('roam');
+ delete stations.roam;
+ freeWalk={path,start:performance.now(),duration:path.length*seconds*1000/speed};
+ showRoute();
+}
+map.onkeydown=e=>{
+ const d={ArrowLeft:[-40,0],ArrowRight:[40,0],ArrowUp:[0,-40],ArrowDown:[0,40],a:[-40,0],d:[40,0],w:[0,-40],s:[0,40]}[e.key];
+ if(d){
+  e.preventDefault();
+  const [x,y]=freeWalk?.path.points.at(-1)||[px,py];
+  roam(x+d[0],y+d[1]);
+ }
+};
+const body=document.body;
+function full(enabled){
+ body.classList.toggle('full',enabled);body.classList.remove('open');
+ $('expand').textContent=enabled?'Exit full screen':'Full screen';
+ $('drawer').querySelector('b').textContent='Controls';
+ if(!enabled)panel(false);
+}
+$('expand').onclick=async()=>{
+ if(body.classList.contains('full')){
+  full(false);
+  if(document.fullscreenElement)await document.exitFullscreen();
+ }else{
+  full(true);
+  try{await document.documentElement.requestFullscreen?.()}catch{/* Keep the viewport layout on restricted browsers. */}
+ }
+};
+document.addEventListener('fullscreenchange',()=>full(!!document.fullscreenElement));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.fullscreenElement&&!$('summary').open)full(false)});
+$('drawer').onclick=()=>{
+ const open=body.classList.toggle('open');
+ $('drawer').querySelector('b').textContent=open?'Hide controls':'Controls';
+};
+let bubbleTimer;
+function message(author,body,color){
+ const row=document.createElement('div'),b=document.createElement('b');
+ b.textContent=author;b.style.color=color;
+ row.append(b,body);$('messages').append(row);$('messages').scrollTop=$('messages').scrollHeight;
+}
+message('Ari','Who’s at the sawmill?','#83487d');
+message('Theo','Cutting sticks now.','#235fa2');
+message('Mira','Planks?','#a4412d');
+setTimeout(()=>$('greeting').hidden=true,6000);
+$('chatForm').onsubmit=e=>{
+ e.preventDefault();
+ const field=e.target.querySelector('input'),body=field.value.trim();
+ if(!body)return;
+ message('You',body,'#9b5019');field.value='';
+ $('bubble').textContent=body.length>42?body.slice(0,40)+'…':body;
+ $('greeting').hidden=true;
+ $('bubble').hidden=false;positionBubble();clearTimeout(bubbleTimer);
+ bubbleTimer=setTimeout(()=>$('bubble').hidden=true,6000);
+};
+let site=0,mode='chain',material='C',carry=null;
+let assigned=false,running=false,phase=null,freeWalk=null;
+let travelTicks=0,log=[],runs=0,total=41,closed=false;
+const jobs=new Map();
+const materials=()=>[['S','C'],['B','G','M'],['wood','P','T']][site];
+const current=()=>site===2||sites[site].z<sites[site].levels;
+function order(){
+ const b=sites[site];
+ if(!current())return {wait:'Monument complete',steps:[]};
+ const construction=mode==='chain'||mode==='build';
+ const target=construction?targetFor(b,material,mode==='build'):null;
+ if(construction&&!target)return {wait:mode==='build'?'No matching stock or cell':'No matching cell',steps:[]};
+ const m=target?.m||material;
+ const steps=[];
+ const add=(action,key=action,extra={})=>steps.push({action,key,...extra});
+ const pickup=k=>add(k+'Bin',k+'Bin',{pickup:k});
+ const result={m,steps,target,index:0};
+ if(construction&&b.access<b.z){
+  // Finish any half-built section before collecting the monument material.
+  const part=b.post?'P':'T';
+  result.scaffold=part;
+  if(stock[part])pickup(part);
+  else{
+   if(part==='T'&&stock.P)pickup('P');
+   else{
+    if(stock.wood)pickup('wood');else add('wood');
+    add('P');
+   }
+   if(part==='T')add('T');
+  }
+  add(b.post?'deck':'post',b.key);
+ }else if(mode==='step'){
+  const input=recipes[m].at(-2);
+  if(input&&!stock[input])result.wait='Need '+names[input].toLowerCase();
+  add(m,m,{input});
+ }else if(mode==='build'){
+  add('depot','depot',{pickup:m});add('place',b.key);
+ }else{
+  for(const k of recipes[m])add(k);
+  if(mode==='chain')add('place',b.key);
+  if(site===2)add('store',m+'Bin');
+ }
+ if(!construction){
+  if(stock[m]>=20)result.wait='Storage full';
+  if(b&&m in b.counts&&stock[m]>=b.counts[m]+(m==='S'?Math.max(0,b.counts.C-stock.C):0))result.wait='Enough in storage';
+ }
+ return result;
+}
+function bins(){
+ const options=mode==='step'&&site!==2?[...(site?['ore','sand','clay']:['clay']),...materials()]:
+  mode==='stock'||site===2?materials():[...materials(),'auto'];
+ $('binList').innerHTML='';
+ for(const m of options){
+  const button=document.createElement('button');
+  button.className='bin'+(m===material?' selected':'');
+  button.setAttribute('aria-pressed',m===material);
+  const title=m==='auto'?'Auto · next match':mode==='step'?tools[m]:names[m];
+  button.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true">'+(m==='auto'?label(16,23,'↻','#24664a',24):cube(16,21,14,7,13,colors[m]))+'</svg><span>'+title+'</span>'+(m==='auto'?'':stock[m]+'<small>/ 20</small>');
+  button.disabled=assigned&&material!==m;
+  button.onclick=()=>{if(!assigned&&material!==m){material=m;render();$('binList').children[options.indexOf(m)].focus()}};
+  $('binList').append(button);
+ }
+}
+function nextPhase(o=order()){
+ if(o.wait)return {o,elapsed:0,duration:0};
+ const step=o.steps[o.index],name=stations[step.key][0];
+ const path=routeTo(step.key,step.action==='place'?o.target:null);
+ const walking=path.ticks>0;
+ return {o,step,name,path,walking,elapsed:0,duration:(walking?path.ticks:1)*seconds};
+}
+function prepare(o=order()){
+ phase=nextPhase(o);
+ if(!phase.walking&&phase.step?.pickup){
+  const item=phase.step.pickup;
+  if(carry)throw Error('Pickup requires an empty carry slot');
+  if(!stock[item]){phase=nextPhase(order());return}
+  stock[item]--;carry=item;o.index++;
+  prepare(o);
+ }
+}
+function clock(){
+ const left=phase.duration-phase.elapsed;
+ const text=phase.o.wait?'Waiting':!assigned?'Ready':!running?'Paused':Math.ceil(left)+'s';
+ if($('countdown').textContent!==text){
+  $('countdown').textContent=text;
+  $('drawer').querySelector('span').textContent=$('task').textContent+' · '+text;
+ }
+ $('bar').style.width=(phase.duration?phase.elapsed/phase.duration*100:0)+'%';
+}
+function showRoute(){
+ const {o,name,walking,path,duration,step}=phase;
+ const {steps,index,wait}=o;
+ map.dataset.busy=assigned;
+ $('trail').innerHTML='';
+ if(!wait&&!freeWalk){
+  const [x,y]=path.points.at(-1);
+  $('trail').innerHTML=(walking?'<polyline points="'+path.points.join(' ')+'" fill="none" stroke="#174733" stroke-width="6" stroke-dasharray="4 12" stroke-linecap="round"/>':'')
+   +oval(x,y,27,13,'#fff7c0')+oval(x,y,22,10,'#13734c')+oval(x,y,16,6,'#ffe585');
+ }
+ const title=o.scaffold?'Scaffold · '+(o.scaffold==='T'?'fit stick':'lay plank'):mode==='step'?tools[o.m]:names[o.m];
+ $('task').textContent=wait||(!assigned?title:walking?'Walking to the '+name.toLowerCase():tools[step.action]+' · '+name);
+ const holding=carry?'Carrying 1 '+units[carry]+' · ':'';
+ $('detail').textContent=wait?(assigned?'Stop job to change orders.':'Choose another order or explore.'):
+  freeWalk?'Walking freely · Start job to follow a route':
+  !assigned?'Tap to roam · '+duration+'s '+(walking?'walk to the ':'work at the ')+name.toLowerCase():
+  !running?holding+'Paused in place':
+  holding+(walking?'Next · '+tools[step.action]:'Stop job to roam');
+ const route=steps.map((s,i)=>i===index?'<b>'+tools[s.action]+'</b>':tools[s.action]).join(' → ');
+ $('route').innerHTML=route+(o.scaffold?(o.scaffold==='T'?' → Lay plank':'')+' → '+(mode==='build'?'Collect stock':'Make '+names[o.m].toLowerCase())+' → Place':'')||wait;
+ $('stop').hidden=!assigned;
+ $('run').disabled=$('tick').disabled=$('skip').disabled=!current();
+ $('run').textContent=running?'Pause':assigned?'Resume':'Start job';
+ $('countdown').textContent='';
+ clock();
+}
+function render(){
+ $('load').innerHTML=cargo(carry);
+ positionBubble();
+ const focus=document.activeElement,idx=[...$('binList').children].indexOf(focus);
+ bins();
+ if(idx>=0)$('binList').children[idx]?.focus();
+ const b=sites[site];
+ $('layer').textContent=!b?'Sawmill':current()?(site?'Floor ':'Tier ')+(b.z+1)+' of '+b.levels+' · '+b.left.toLocaleString('en-US')+' left':'Complete';
+ $('binLabel').textContent=mode==='step'?'Step':'Material';
+ for(const [i,t] of ['pyramid','tower','timber'].entries()){
+  $(t).setAttribute('aria-pressed',site===i);$(t).disabled=assigned&&site!==i;
+ }
+ $('mode').disabled=assigned;
+ $('points').textContent=log.length+(log.length===1?' pt':' pts');
+ if(!assigned||!phase)phase=nextPhase();
+ showRoute();
+ const pending=b&&b.access<b.z&&current();
+ const status=!b?'Timber depots':!current()?'Monument complete':pending?b.post?'Stick fitted · plank next':'Access needed · stick then plank':'Scaffold ready · route clear';
+ const target=phase.o.target;
+ $('access').innerHTML='<strong>'+status+'</strong>Wood '+stock.wood+' · Planks '+stock.P+' · Sticks '+stock.T+
+  (target?'<br>Target · '+names[target.m]+' · row '+(target.i+1)+', column '+(target.j+1):'')+
+  (b?'<br>'+b.built.toLocaleString('en-US')+' / '+b.total.toLocaleString('en-US')+' cells':'<br>Each stick uses one plank at the sawmill.');
+}
+function resetOrder(){
+ running=false;assigned=false;phase=null;
+ if(carry)stock[carry]++;
+ carry=null;
+}
+function selectSite(s){
+ if(assigned||site===s)return;
+ resetOrder();site=s;
+ for(const opt of $('mode').options)opt.disabled=site===2&&['build','chain'].includes(opt.value);
+ if(site===2&&mode!=='step')mode='stock';
+ if(site===1&&['build','chain'].includes(mode))material='auto';else material=site===2?'P':site===1?'B':'C';
+ $('mode').value=mode;
+ render();
+}
+['pyramid','tower','timber'].forEach((id,i)=>$(id).onclick=()=>selectSite(i));
+$('mode').onchange=e=>{
+ resetOrder();mode=e.target.value;
+ if(!materials().includes(material))material=mode==='stock'||mode==='step'?materials()[0]:'auto';
+ render();
+};
+function work(o,step){
+ const {action,input}=step,b=sites[site];
+ const done=o.index===o.steps.length-1;
+ const scored=action!=='store';
+ if(mode!=='step'&&recipes[action]&&carry!==(recipes[action].at(-2)??null))throw Error('Wrong carried input');
+ if(action==='store'&&carry!==o.m)throw Error('Wrong depot item');
+ if(action==='place'){
+  const t=o.target;
+  if(b.access!==b.z||t.z!==b.z||carry!==t.m||b.cells[t.k])throw Error('Invalid placement');
+  fill(b,t.k,t.m);
+  carry=null;draw();
+  if(b.z!==t.z){
+   message('Square',(site?'Floor ':'Tier ')+(t.z+1)+' complete!','#346653');
+   if(!current())assigned=running=false;
+  }
+ }else if(action==='post'||action==='deck'){
+  if(carry!==o.scaffold||b.post!==(action==='deck'))throw Error('Invalid scaffold sequence');
+  carry=null;
+  if(action==='post')b.post=true;
+  else{b.post=false;b.access++;message('Square','Scaffold ready at the '+stations[b.key][0].toLowerCase()+'!','#346653')}
+  draw();
+ }else if(mode==='step'){
+  if(input)stock[input]--;
+  stock[action]++;
+ }else if(done){
+  stock[o.m]++;carry=null;
+ }else carry=action;
+ const category=['Pyramid','Skyscraper','Timber'][site];
+ const key=category+' · '+(o.scaffold?'Scaffold':$('mode').selectedOptions[0].text+' · '+names[o.m]);
+ const job=jobs.get(key)||{runs:0,steps:0};
+ if(scored){
+  log.push(category+' · '+(action==='place'?'Place '+names[o.m].toLowerCase():tools[action]));
+  job.steps++;
+ }
+ if(done&&action!=='post'){runs++;job.runs++}
+ jobs.set(key,job);
+}
+let lastTime=performance.now();
+function assign(){
+ if(assigned)return;
+ freeWalk=null;assigned=true;
+ prepare();
+}
+function travel(path,fraction){
+ const {point,remaining}=along(path,fraction);
+ move(...point);
+ const trail=$('trail').querySelector('polyline');
+ if(trail)trail.setAttribute('points',[point,...remaining].join(' '));
+ if(fraction===1)exitPath=path.access;
+ else{
+  // Preserve the reverse path if a job is cancelled while climbing or descending.
+  const i=path.points.length-remaining.length;
+  const gate=path.points.findIndex(([x,y])=>sites.some(b=>stations[b.key][1]===x&&stations[b.key][2]===y));
+  if(path.access.length&&gate>=0&&i>gate)exitPath=path.points.slice(gate,i).reverse();
+  else if(gate>=0&&i<=gate&&exitPath.length)exitPath=path.points.slice(i,gate+1);
+  else if(gate<0&&path.access.length)exitPath=[...path.points.slice(0,i).reverse(),path.access.at(-1)];
+  else exitPath=[];
+ }
+}
+function advance(dt){
+ if(!assigned||closed)return;
+ if(phase.o.wait){
+  phase.elapsed+=dt;
+  if(phase.elapsed>=seconds){prepare();render()}
+  return;
+ }
+ const before=phase.elapsed;
+ phase.elapsed=Math.min(phase.duration,before+dt);
+ if(phase.walking){
+  const crossed=Math.floor(phase.elapsed/seconds)-Math.floor(before/seconds);
+  travelTicks+=crossed;
+  if(!reduced.matches||crossed)travel(phase.path,phase.elapsed/phase.duration);
+ }
+ if(phase.elapsed>=phase.duration){
+  const {o,step}=phase;
+  if(phase.walking){
+   // Arriving consumes travel only. Work now starts at the reached cell.
+   if(step.pickup)prepare(o);
+   else phase={...phase,walking:false,elapsed:0,duration:seconds};
+  }
+  else{
+   work(o,step);
+   o.index++;
+   if(assigned)prepare(o.index===o.steps.length?order():o);
+  }
+  render();
+ }else clock();
+}
+$('run').onclick=()=>{
+ assign();running=!running;
+ if(running){tracking=true;$('jump').value='pan';camera()}
+ lastTime=performance.now();render();
+};
+$('stop').onclick=()=>{resetOrder();render()};
+function skip(fullStep){
+ if(!assigned){tracking=true;$('jump').value='pan';camera()}
+ assign();
+ advance(fullStep&&!phase.o.wait?phase.duration-phase.elapsed:seconds-phase.elapsed%seconds);
+ lastTime=performance.now();render();
+}
+$('tick').onclick=()=>skip(false);
+$('skip').onclick=()=>skip(true);
+function frame(now){
+ if(running)advance(Math.max(0,(now-lastTime)/1000));
+ else if(freeWalk){
+  const {path,start,duration}=freeWalk;
+  const fraction=duration?clamp((now-start)/duration,0,1):1;
+  if(!reduced.matches||fraction===1)travel(path,fraction);
+  if(fraction===1){freeWalk=null;render()}
+ }
+ lastTime=now;requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function recap(){
+ $('heading').textContent=closed?'Session posted':'Your session';
+ const count=(n,noun)=>n+' '+noun+(n===1?'':'s');
+ const placed=log.filter(t=>t.includes('· Place')).length;
+ $('totals').innerHTML='<b>'+count(log.length,'point')+(closed?' posted':' pending')+'</b> · '+count(runs,'finished job')+'<br>'+count(placed,'cell')+' placed · '+count(total,'total point')+'<br>'+travelTicks*seconds+'s travel · 0 travel points';
+ $('receipt').replaceChildren();
+ for(const [name,job] of jobs){
+  const row=document.createElement('div');
+  row.innerHTML='<b>'+name+'</b><br>'+count(job.runs,'finished run')+' · '+count(job.steps,'step');
+  $('receipt').append(row);
+ }
+ log.forEach((t,i)=>{
+  const row=document.createElement('div');row.textContent=(i+1)+'. '+t+'   +1';$('receipt').append(row);
+ });
+ $('note').textContent=closed?'Your finished work is counted once. Shared stock and buildings carry over.':'Review pauses the clock. Ending returns any carried item to storage and posts your points.';
+ $('finish').textContent=closed?'Join again':'End session & post score';
+}
+let wasRunning=false;
+$('review').onclick=()=>$('session').click();
+$('session').onclick=()=>{
+ wasRunning=running;running=false;freeWalk=null;recap();$('summary').showModal();
+};
+$('summary').onclose=()=>{
+ if(closed){log=[];runs=0;travelTicks=0;jobs.clear();closed=false}
+ running=wasRunning;lastTime=performance.now();render();
+};
+$('close').onclick=()=>$('summary').close();
+$('finish').onclick=()=>{
+ if(closed){$('summary').close();return}
+ wasRunning=false;resetOrder();total+=log.length;closed=true;recap();render();
+};
+draw();camera();render();
+</script>
+</html>
