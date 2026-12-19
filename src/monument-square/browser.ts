@@ -1,7 +1,7 @@
 import { icon, units } from "./art";
 import { animate, drawPlayers, drawSites, follow, setupMap } from "./map";
 import {
-  actions, api, capacity, loadLimit, speed, names, newWorld, options, progress, skillFor, skillLabel, skillNames,
+  actions, api, capacity, raw, truckLimit, loadLimit, speed, names, newWorld, options, progress, skillFor, skillLabel, skillNames,
   type Mode, type Order, type Site, type Skill,
 } from "./model";
 import { nextPhase, planOrder } from "./orders";
@@ -136,12 +136,14 @@ function practice(k: Skill) {
 function chooseSite(site: Site) {
   if (snapshot?.player.play?.order || selected.site === site) return;
   selected.site = site;
+  if (site === 3) selected.mode = "haul";
+  else if (selected.mode === "haul") selected.mode = "chain";
   if (site === 2 && selected.mode !== "step") selected.mode = "stock";
   selected.material = options(site, selected.mode)[0];
   renderOrders();
 }
 
-const tabs = ["pyramid", "tower", "timber"];
+const tabs = ["pyramid", "tower", "timber", "logistics"];
 tabs.forEach((id, i) => { button(id).onclick = () => chooseSite(i as Site); });
 mode.onchange = () => {
   selected.mode = mode.value as Mode;
@@ -158,6 +160,8 @@ function renderOrders() {
   const { order, carry } = play;
   if (order) Object.assign(selected, order);
   const { site, material } = selected;
+  const hauling = selected.mode === "haul";
+  const limit = hauling ? truckLimit(player.skills) : loadLimit(player.skills);
   const b = world.sites[site];
   const complete = b && b.z === b.levels;
   const plan = play.plan ?? planOrder(world, selected, player.skills);
@@ -171,16 +175,16 @@ function renderOrders() {
   const title = plan.support ? "Scaffold · " + (plan.support === "T" ? "fit stick" : "lay plank")
     : item === "auto" ? "Auto" : selected.mode === "step" ? actions[item] : names[item];
   text("task", roaming ? "Exploring" : plan.wait || (!order ? title
-    : walking ? "Walking to the " + name : actions[step.action] + " · " + name));
+    : walking ? (hauling ? "Driving to " : "Walking to the ") + name : actions[step.action] + " · " + name));
   const holding = carry ? (play.extras?.length ? "Carrying " + (1 + play.extras.length) +
-    "/" + loadLimit(player.skills) + " items" : "Carrying 1 " + units[carry]) + " · " : "";
+    "/" + limit + " " + names[carry].toLowerCase() : "Carrying 1 " + units[carry]) + " · " : "";
   text("detail", roaming ? "Tap a road to change direction." : plan.wait ?
     (order ? "Waiting automatically · Stop to change jobs" : "Choose another order or explore.")
-    : !order ? "Tap to roam · " + (phase.duration / 1000).toFixed(1) + "s " + (walking ? "walk to the " : "at the ") + name
+    : !order ? "Tap to roam · " + (phase.duration / 1000).toFixed(1) + "s " + (walking ? hauling ? "drive to " : "walk to the " : "at the ") + name
     : holding + (paused ? "Paused in place" : walking ? "Next · " + actions[step.action] : "Stop job to roam"));
   const skill = play.phase?.to ? (carry ? "strength" : "speed") : plan.steps.slice(plan.index).map(s => skillFor(s.action)).find(k => k !== null);
   const training = skill && progress(player.skills, skill);
-  text("practice", skill && training ? practice(skill) + (training.next ? " · " + Math.floor(training.count) + "/" + training.next + (play.phase?.to ? " m" : "") : " · Max")
+  text("practice", hauling && !roaming ? "Kei truck · " + speed(player.skills)*2 + " m/s · " + limit + " slots" : skill && training ? practice(skill) + (training.next ? " · " + Math.floor(training.count) + "/" + training.next + (play.phase?.to ? " m" : "") : " · Max")
     : "Every completed work step trains a skill.");
   text("run", order ? paused ? "Resume" : "Pause" : "Start job");
   button("run").disabled = !!complete && !order;
@@ -192,7 +196,7 @@ function renderOrders() {
     $(id).setAttribute("aria-pressed", String(i === site));
     button(id).disabled = !!order && i !== site;
   });
-  text("layer", !b ? "Sawmill" : complete ? "Complete" : (site ? "Floor " : "Tier ") +
+  text("layer", site === 3 ? "Outer → Central" : !b ? "Sawmill" : complete ? "Complete" : (site ? "Floor " : "Tier ") +
     (b.z + 1) + " of " + b.levels + " · " + b.left.toLocaleString() + " left");
   text("binLabel", selected.mode === "step" ? "Step" : "Material");
   renderBins(snapshot, !!order);
@@ -210,6 +214,12 @@ function renderOrders() {
     speed(player.skills) + " m/s · Capacity " + loadLimit(player.skills) + " · 1 m² tiles<br>Wood " + stock.wood + " · Planks " + stock.P + " · Sticks " + stock.T +
     (target ? "<br>Target · " + names[target.m] + " · row " + (target.i + 1) + ", column " + (target.j + 1) : "") +
     (b ? "<br>" + b.built.toLocaleString() + " / " + b.total.toLocaleString() + " cells" : "<br>Each stick uses one plank at the sawmill.");
+  if (raw(material) && (selected.mode === "step" || hauling)) {
+    $("access").innerHTML = "<strong>" + names[material] + " · Outer " + world.outer[material] + "/" + capacity +
+      " → Central " + stock[material] + "/" + capacity + "</strong>" +
+      (hauling ? "The truck repeats this route at twice your speed with four times your capacity. Use Single step to fill the outer depot."
+        : "Gather into the outer depot. Use Logistics to deliver supplies to central workshops.");
+  }
   text("points", play.summary.score + (play.summary.score === 1 ? " pt" : " pts"));
 }
 
@@ -217,7 +227,7 @@ let lastBins = "";
 function renderBins({ world }: Snapshot, busy: boolean) {
   const { site, mode, material } = selected;
   const available = options(site, mode);
-  const key = JSON.stringify([selected, busy, available.map(m => m === "auto" ? 0 : world.stock[m])]);
+  const key = JSON.stringify([selected, busy, world.outer, available.map(m => m === "auto" ? 0 : world.stock[m])]);
   if (lastBins === key) return;
   lastBins = key;
   const list = $("binList");
@@ -228,8 +238,9 @@ function renderBins({ world }: Snapshot, busy: boolean) {
     el.setAttribute("aria-pressed", String(m === material));
     el.disabled = busy && m !== material;
     const label = m === "auto" ? "Auto · next match" : mode === "step" ? actions[m] : names[m];
+    const count = raw(m) && (mode === "step" || mode === "haul") ? world.outer[m] : m === "auto" ? 0 : world.stock[m];
     el.innerHTML = icon(m) + "<span>" + label + "</span>" +
-      (m === "auto" ? "" : world.stock[m] + "<small>/ " + capacity + "</small>");
+      (m === "auto" ? "" : mode === "haul" ? count + " → " + world.stock[m] : count + "<small>/ " + capacity + "</small>");
     el.onclick = () => {
       selected.material = m;
       renderOrders();

@@ -35,6 +35,9 @@
      <option value="wood">Forest</option><option value="P">Sawmill</option>
      <option value="clay">Clay pit</option><option value="ore">Ore mine</option><option value="sand">Sand bank</option>
      <option value="B">Smelter</option><option value="S">Kiln</option><option value="M">Drying racks</option>
+     <option value="hubBin">Central depot</option>
+     <option value="clayBin">Clay storage</option><option value="oreBin">Ore storage</option>
+     <option value="sandBin">Sand storage</option><option value="logBin">Forest storage</option>
      <option value="depot">Block depot</option><option value="pan">Custom</option>
     </select>
     <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
@@ -61,13 +64,14 @@
   </nav>
   <div id="orders">
    <h2>Work orders</h2>
-   <div class="tabs"><button id="pyramid">Pyramid <span></span></button><button id="tower">Skyscraper <span></span></button><button id="timber">Timber<span>Depots</span></button></div>
+   <div class="tabs"><button id="pyramid">Pyramid <span></span></button><button id="tower">Skyscraper <span></span></button><button id="timber">Timber<span>Depots</span></button><button id="logistics">Logistics<span>Kei truck</span></button></div>
    <div class="spread"><label for="mode">Automation</label><small id="layer"></small></div>
    <select id="mode">
     <option value="chain">Make &amp; place</option>
     <option value="stock">Fill storage</option>
     <option value="build">Build from storage</option>
     <option value="step">Single step</option>
+    <option value="haul">Haul to center</option>
    </select>
    <div class="spread"><label id="binLabel">Material</label><small>Shared stock</small></div>
    <div id="binList" role="group" aria-labelledby="binLabel"></div>

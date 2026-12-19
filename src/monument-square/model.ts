@@ -9,6 +9,9 @@ export const names = {
   clay: "Clay", ore: "Ore", sand: "Sand", wood: "Wood", P: "Planks", T: "Sticks",
 };
 export type Item = keyof typeof names;
+export const resources = ["clay", "ore", "sand", "wood"] as const;
+export type Resource = typeof resources[number];
+export const raw = (item: string): item is Resource => resources.some(r => r === item);
 export type Piece = "S" | "C" | "B" | "G" | "M";
 export const recipes: Record<Item, Item[]> = {
   S: ["clay", "S"], C: ["clay", "S", "C"], B: ["ore", "B"], G: ["sand", "G"], M: ["clay", "M"],
@@ -18,7 +21,7 @@ export const actions = {
   S: "Harden clay", C: "Chisel block", B: "Smelt ore", G: "Smelt sand", M: "Dry clay",
   clay: "Gather clay", ore: "Mine ore", sand: "Gather sand", wood: "Chop wood",
   P: "Saw planks", T: "Cut sticks", post: "Fit stick", deck: "Lay plank", place: "Place block",
-  pickup: "Collect stock", store: "Store timber",
+  unload: "Unload truck", pickup: "Collect stock", store: "Store timber",
 };
 export type Action = keyof typeof actions;
 export type Skill = Item | "place" | "scaffold" | "speed" | "strength";
@@ -27,7 +30,7 @@ export const skillNames = Object.keys(names).concat("place", "scaffold", "speed"
 export const skillLabel = (k: Skill) => k === "speed" ? "Speed" : k === "strength" ? "Strength" : k === "scaffold" ? "Scaffolding" : actions[k];
 
 export function skillFor(action: Action): Skill | null {
-  if (action === "store" || action === "pickup") return null;
+  if (action === "unload" || action === "store" || action === "pickup") return null;
   if (action === "post" || action === "deck") return "scaffold";
   return action;
 }
@@ -45,12 +48,15 @@ export const halfTile = 32;
 export const pixelsPerMetre = Math.SQRT2 * halfTile;
 export const mapWidth = 22400, mapHeight = 12800;
 
-export const modes = { chain: "Make & place", stock: "Fill storage", build: "Build from storage", step: "Single step" };
+export const truckLimit = (skills: Skills) => 4 * loadLimit(skills);
+export const modes = { haul: "Haul to center", chain: "Make & place", stock: "Fill storage", build: "Build from storage", step: "Single step" };
 export type Mode = keyof typeof modes;
-export type Site = 0 | 1 | 2;
-export const siteNames = ["Pyramid", "Skyscraper", "Timber"];
+export type Site = 0 | 1 | 2 | 3;
+export const siteNames = ["Pyramid", "Skyscraper", "Timber", "Logistics"];
 export interface Order { site: Site; mode: Mode; material: Item | "auto" }
 export function options(site: Site, mode: Mode): Order["material"][] {
+  if (site === 3) return mode === "haul" || mode === "step" ? [...resources] : [];
+  if (mode === "haul") return [];
   if (site === 2) return mode === "step" || mode === "stock" ? ["wood", "P", "T"] : [];
   const pieces: Piece[] = site === 0 ? ["S", "C"] : ["B", "G", "M"];
   if (mode === "step") return site === 0 ? ["clay", ...pieces] : ["ore", "sand", "clay", ...pieces];
@@ -59,7 +65,7 @@ export function options(site: Site, mode: Mode): Order["material"][] {
 
 export function parseOrder(data: Record<string, unknown>): Order | null {
   const { site, mode, material } = data;
-  if (site !== 0 && site !== 1 && site !== 2) return null;
+  if (site !== 0 && site !== 1 && site !== 2 && site !== 3) return null;
   if (typeof mode !== "string" || !Object.hasOwn(modes, mode)) return null;
   const found = options(site, mode as Mode).find(m => m === material);
   return found ? { site, mode: mode as Mode, material: found } : null;
@@ -76,11 +82,12 @@ export interface Building {
   // material describes the whole active surface without copying 22,500 cells.
   cursor: Partial<Record<Piece, number>>;
 }
-export interface World { sites: Building[]; stock: Record<Item, number> }
+export interface World { outer: Record<Resource, number>; sites: Building[]; stock: Record<Item, number> }
 
 export function newWorld(): World {
   const initial = { z: 0, built: 0, access: 0, post: false };
   return {
+    outer: { clay: 0, ore: 0, sand: 0, wood: 0 },
     stock: { S: 0, C: 0, B: 0, G: 0, M: 0, clay: 0, ore: 0, sand: 0, wood: 0, P: 0, T: 0 },
     sites: [
       { ...initial, key: "pyramid", x: 6272, y: 5840, w: halfTile, h: 40, base: 150, levels: 75,

@@ -7,6 +7,9 @@ type Station = [string, number, number];
 const mill: Station = ["Sawmill", 10700, 8928];
 const smelter: Station = ["Smelter", 12020, 8818];
 export const stations = {
+  hubBin: ["Central depot", 12416, 8880],
+  clayBin: ["Clay storage", 11520, 1990], oreBin: ["Ore storage", 20736, 2246],
+  sandBin: ["Sand storage", 20992, 11482], logBin: ["Forest storage", 960, 1894],
   wood: ["Cedar grove", 960, 1744], clay: ["Clay pit", 11520, 1840], ore: ["Ore mine", 20736, 2096],
   sand: ["Sand bank", 20992, 11632], S: ["Kiln", 11180, 8818], C: ["Chisel bench", 11350, 8818],
   M: ["Drying racks", 11790, 8818], B: smelter, G: smelter, depot: ["Block depot", 11570, 8818],
@@ -14,6 +17,18 @@ export const stations = {
   TBin: ["Stick depot", 11010, 8928], pyramid: ["Pyramid", 6272, 8336], tower: ["Skyscraper", 13376, 8320],
 } satisfies Record<string, Station>;
 export type Stop = keyof typeof stations;
+export const outerStops = { wood: "logBin", clay: "clayBin", ore: "oreBin", sand: "sandBin" } as const;
+
+export function loadingBay(stop: Stop): Point {
+  const [, x, y] = stations[stop];
+  const dx = stop === "oreBin" || stop === "sandBin" ? -144 : 144;
+  return [x + dx, y + (y < avenue ? -72 : 72)];
+}
+
+// Eight compass points in the unprojected ground plane, clockwise from east.
+export function heading([x,y]: Point, [u,v]: Point) {
+  return (Math.round(Math.atan2(2*(v-y), u-x) * 4 / Math.PI) + 8) % 8;
+}
 
 export function tile(b: Building, i: number, j: number): Point {
   return [b.x + (i - j) * b.w, b.y - b.z * b.h + (i + j - side(b) + 1) * b.w / 2];
@@ -28,6 +43,7 @@ export function landing(b: Building, z: number): Point {
 export function destination(stop: Stop, b?: Building, cell?: Cell): Trail {
   const [, x, y] = stations[stop];
   const trail: Trail = [[x, avenue], [x, y]];
+  if (stop === "hubBin" || Object.values(outerStops).some(k => k === stop)) trail.push(loadingBay(stop));
   if (b && stop === b.key) {
     trail.push(landing(b, b.access));
     if (cell) {

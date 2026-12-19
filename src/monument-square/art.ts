@@ -1,5 +1,5 @@
-import { side, kind, mapWidth, mapHeight, type Action, type Building, type Item } from "./model";
-import { avenue, stations, tile, landing, type Point } from "./routes";
+import { resources, names, type World, side, kind, mapWidth, mapHeight, type Action, type Building, type Item } from "./model";
+import { avenue, stations, loadingBay, outerStops, tile, landing, type Point } from "./routes";
 
 export function icon(m: Item | "auto") {
   return (
@@ -612,4 +612,79 @@ export function buildings(sites: Building[]) {
     a += sign(x, y + r / 2 + 110, (high ? "Skyscraper" : "Pyramid") + " · " + b.base + "×" + b.base);
   }
   return a;
+}
+
+// A compact cab-over flatbed. Rotate the model on the ground plane before
+// projecting it so the wheels stay down and the roof stays on top.
+export function keiTruck(direction: number, items: Item[], name: string, accent: string) {
+  const angle = direction * Math.PI / 4;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const point = (x: number, y: number, z: number): Point =>
+    [x*c-y*s, (x*s+y*c)/2-z];
+  const edge = "#263f49";
+  const box = (x: number, y: number, z: number, l: number, w: number, h: number,
+    top: string, side: string, end = side) => {
+    const corners = (v: number) => [point(x,y,v), point(x+l,y,v), point(x+l,y+w,v), point(x,y+w,v)];
+    const base = corners(z), roof = corners(z+h);
+    const face = (a: number,b: number,color: string) =>
+      poly([base[a],base[b],roof[b],roof[a]],color,edge,1.3);
+    return face(c>0?2:0,c>0?3:1,side) + face(s>0?1:3,s>0?2:0,end) + poly(roof,top,edge,1.3);
+  };
+  let body = oval(0,4,70*Math.abs(c)+33*Math.abs(s),18+15*Math.abs(s),"#21392f50");
+  for (const x of [-43,41]) for (const y of [-27,27]) {
+    const [u,v] = point(x,y,11);
+    body += oval(u,v,12,12,"#192e36") + oval(u,v,6,6,"#a4b9ba") + oval(u,v,3,3,edge);
+  }
+  body += box(-69,-31,13,138,62,11,"#64767c",edge);
+  const paint = "#f4f4e5";
+  let bed = box(-69,-31,24,80,62,6,"#87a0a0","#bdcac6");
+  for (let i=0; i<items.length; i++) {
+    const k = s < 0 ? i : items.length-1-i;
+    const [top,side,end] = colors[items[k]];
+    bed += box(-65+(k%4)*18,-25+Math.floor(k%8/4)*25,30+Math.floor(k/8)*15,17,23,15,top,side,end);
+  }
+  bed += box(-69,c>0?28:-31,28,80,3,13,paint,"#c0d0cf");
+  if (s < 0) bed += box(-69,-31,25,4,62,17,paint,"#afc0bb","#c9d6d3");
+  const cab = box(12,-32,23,56,64,24,paint,"#cfddd7",paint) +
+    box(15,-30,47,49,60,25,"#b8e4e6","#366576","#264859") +
+    box(12,-33,72,54,66,5,"#fffff6","#c0d5d3") +
+    box(17,c>0?32:-34,37,48,2,6,accent,accent) +
+    box(27,c>0?30:-32,47,4,2,25,paint,paint);
+  body += s < 0 ? cab + bed : bed + cab;
+  if (s > 0.01) {
+    body += box(68,-15,28,2,30,9,edge,edge);
+    for (const y of [-28,17]) body += box(68,y,32,3,11,8,"#fff8ca","#ffe68e");
+    body += box(68,-32,17,4,64,7,"#adbabe","#455a5c");
+  } else if (s < -0.01) {
+    for (const y of [-29,18]) body += box(-72,y,26,3,11,7,"#ff8763","#d24b33");
+  }
+  const caption = Array.from(name).slice(0,12).join("") + (items.length ? " · " + items.length : "");
+  const width = Math.max(70,caption.length*9+16);
+  return '<g data-facing="'+direction+'">' + body + rect(-width/2,47,width,23,"#16382c",10) +
+    label(0,64,caption,"white",15) + "</g>";
+}
+
+export function warehouses(world: World) {
+  let art = "";
+  for (const stop of [...Object.values(outerStops), "hubBin"] as const) {
+    const [,x,y] = stations[stop];
+    const [u,v] = loadingBay(stop);
+    const central = stop === "hubBin";
+    const dir = u > x ? 1 : -1;
+    art += line(x,y,u,v,"#eddaae",84) + line(x,y,u,v,"#fffcdd",3);
+    art += diamond(u,v,106,53,"#adb8a4","#fff3c2");
+    const bins = resources.filter(r => central || outerStops[r] === stop);
+    for (const [i,r] of bins.entries()) {
+      const px = u + dir*162 + (i%2)*155, py = v + Math.floor(i/2)*126;
+      const count = central ? world.stock[r] : world.outer[r];
+      art += cube(px,py,64,32,11,colors.P);
+      for (let n=0; n<Math.min(20,count); n++) {
+        const a = n%3-1, b = Math.floor(n%9/3)-1;
+        art += cube(px+(a-b)*19,py-12+(a+b)*9.5-Math.floor(n/9)*17,18,9,17,colors[r]);
+      }
+      art += sign(px,py+58,names[r]+" · "+count);
+    }
+    art += sign(u+(central?232:dir*162),v-90,central?"Central depot":"Outer depot");
+  }
+  return art;
 }

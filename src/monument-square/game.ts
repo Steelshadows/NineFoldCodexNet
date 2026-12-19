@@ -1,8 +1,8 @@
 import {
   type Action, type Item, type Order, type Skills, type World, actions, capacity, fill, modes,
-  names, pixelsPerMetre, targetFor, parseOrder, recipes, siteNames, skillFor, tick,
+  names, raw, truckLimit, pixelsPerMetre, targetFor, parseOrder, recipes, siteNames, skillFor, tick,
 } from "./model";
-import { along, avenue, journey, road, type Trail } from "./routes";
+import { along, avenue, heading, journey, road, type Trail } from "./routes";
 import { nextPhase, planOrder, type Phase, type Plan } from "./orders";
 
 export const lease = 60_000;
@@ -21,6 +21,8 @@ export interface Motion {
   paused: number | null;
   carry: Item | null;
   extras?: Item[];
+  truck?: boolean;
+  facing?: number;
 }
 export interface Play extends Motion {
   summary: Summary;
@@ -50,6 +52,7 @@ export interface RecordEntry {
   output: Item | null;
   cell?: number[];
   points: number;
+  quantity?: number;
 }
 export interface Changes {
   events: RecordEntry[];
@@ -77,14 +80,19 @@ function setLoad(play: Play, items: Item[]) {
 }
 
 function returnItem(world: World, play: Play) {
-  for (const item of load(play)) world.stock[item]++;
+  for (const item of load(play)) {
+    // Canceling a trip must never teleport freshly harvested stock to town.
+    const fromCenter = !play.truck && play.plan?.steps[0]?.pickup === item;
+    if (raw(item) && !fromCenter) world.outer[item]++;
+    else world.stock[item]++;
+  }
   setLoad(play, []);
 }
 
 function travel(p: Player, play: Play, to: Trail, elapsed: number, duration: number) {
   const skill = play.carry ? "strength" : "speed";
   const metres = journey(play.trail, to).length / pixelsPerMetre * elapsed / duration;
-  if (metres > 0) p.skills[skill] = (p.skills[skill] ?? 0) + metres;
+  if (play.order?.mode !== "haul" && metres > 0) p.skills[skill] = (p.skills[skill] ?? 0) + metres;
   play.summary.travel += elapsed;
 }
 
@@ -103,6 +111,7 @@ function stop(world: World, p: Player, now: number) {
   const play = p.play!;
   interrupt(p, now);
   returnItem(world, play);
+  play.truck = false;
   play.paused = play.order = play.plan = null;
 }
 
@@ -139,6 +148,14 @@ function prepare(world: World, p: Player, at: number) {
   // Collecting a piece happens on arrival at its depot.
   const item = plan.steps[plan.index].pickup;
   if (!item || play.carry) throw Error("Invalid pickup");
+  if (plan.truck && raw(item)) {
+    const quantity = Math.min(truckLimit(p.skills), world.outer[item], capacity - world.stock[item]);
+    if (quantity <= 0) return retry(world, play, at, "Stock changed · retrying");
+    world.outer[item] -= quantity;
+    setLoad(play, Array(quantity).fill(item));
+    plan.index++;
+    return prepare(world, p, at);
+  }
   if (!world.stock[item]) return retry(world, play, at, "Stock taken · checking again");
   plan.size = Math.min(plan.size ?? 1, world.stock[item]);
   world.stock[item] -= plan.size;
@@ -162,7 +179,16 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
   const skill = skillFor(action);
   const lost = () => retry(world, play, at, "Another builder finished first · retrying");
 
-  if (action === "place") {
+  let quantity: number | undefined;
+  if (action === "unload") {
+    if (!held || !raw(held) || held !== order.material) throw Error("Invalid freight");
+    quantity = Math.min(items.length, capacity - world.stock[held]);
+    if (quantity <= 0) return retry(world, play, at, "Central storage full");
+    world.stock[held] += quantity;
+    // Return any excess to the source if another truck arrived first.
+    setLoad(play, items.slice(quantity));
+    returnItem(world, play);
+  } else if (action === "place") {
     if (!cell || held !== cell.m || !fill(b, cell)) return lost();
     summary.placed++;
     setLoad(play, items.slice(1));
@@ -183,9 +209,14 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
   } else if (action === "pickup") {
     throw Error("Unexpected pickup");
   } else if (order.mode === "step") {
-    if (world.stock[action] >= capacity || (input && !world.stock[input])) return lost();
-    if (input) world.stock[input]--;
-    world.stock[action]++;
+    if (raw(action)) {
+      if (world.outer[action] >= capacity) return lost();
+      world.outer[action]++;
+    } else {
+      if (world.stock[action] >= capacity || (input && !world.stock[input])) return lost();
+      if (input) world.stock[input]--;
+      world.stock[action]++;
+    }
   } else {
     if (held !== (recipes[action].at(-2) ?? null)) throw Error("Invalid input");
     if (last) {
@@ -211,14 +242,17 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
   const finished = last && action !== "post";
   if (skill) {
     p.skills[skill] = (p.skills[skill] ?? 0) + 1;
+  }
+  const credit = !!skill || action === "unload";
+  if (credit) {
     summary.score++;
     counts.steps++;
   }
   changes.events.push({
     session: summary.id, seq: ++play.sequence, time: at, job, iteration, action, finished,
     site: order.site, mode: plan.support ? "scaffold" : order.mode,
-    input: input ?? held, output: action === "store" ? held : Object.hasOwn(names, action) ? action as Item : null,
-    cell: cell && [cell.z, cell.i, cell.j], points: skill ? 1 : 0,
+    input: input ?? held, quantity, output: action === "store" || action === "unload" ? held : Object.hasOwn(names, action) ? action as Item : null,
+    cell: cell && [cell.z, cell.i, cell.j], points: credit ? 1 : 0,
   });
   if (finished) {
     summary.runs++;
@@ -249,6 +283,10 @@ export function advance(world: World, p: Player, now: number, changes: Changes) 
     const at = phase.start + phase.duration;
     if (phase.to) {
       travel(p, play, phase.to, phase.duration, phase.duration);
+      if (play.order?.mode === "haul") {
+        const points = journey(play.trail, phase.to).points;
+        play.facing = heading(points.at(-2)!, points.at(-1)!);
+      }
       play.trail = phase.to;
       play.phase = null;
       if (play.order) prepare(world, p, at);
@@ -269,6 +307,7 @@ export function command(world: World, p: Player, data: Record<string, unknown>, 
       if (play.order) return "Stop your current job first.";
       interrupt(p, now);
       play.order = order;
+      play.truck = order.mode === "haul";
       prepare(world, p, now);
       break;
     }

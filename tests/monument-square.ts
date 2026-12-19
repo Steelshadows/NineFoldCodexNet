@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, close, command, join, newPlayer, type Changes } from "../src/monument-square/game";
-import { pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
-import { avenue, along, destination, journey, road } from "../src/monument-square/routes";
+import { resources, pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
+import { avenue, along, destination, journey, road, heading, outerStops } from "../src/monument-square/routes";
 
 // Use the simulation's own deadlines. A full chain can take several minutes
 // in the browser, but the server's behavior is deterministic for a given time.
@@ -50,7 +50,8 @@ test("late and duplicate syncs preserve deadlines, skill gains and a single post
   assert.deepEqual(changes.events.map(e => e.iteration), [1, 2, 3, 4, 5]);
   assert.equal(player.play!.phase!.duration, 4500);
   assert.equal(player.total, 0);
-  assert.equal(world.stock.clay, 5);
+  assert.equal(world.outer.clay, 5);
+  assert.equal(world.stock.clay, 0);
   close(world, player, now);
   close(world, player, now);
   assert.equal(player.total, 5);
@@ -83,7 +84,7 @@ test("a job owns movement, an interrupted walk reverses safely and a load return
   step();
   act("stop");
   act("stop");
-  assert.equal(world.stock.clay, 1);
+  assert.equal(world.outer.clay, 1);
   assert.equal(player.play!.carry, null);
   assert.equal(act("move", { x: 400, y: 440 }), undefined);
 });
@@ -316,7 +317,7 @@ test("empty distances train speed and loaded distances train strength, including
   assert.ok(Math.abs(player.skills.strength! - loaded / 2) < 1e-8);
   assert.equal(player.skills.speed, distance);
   assert.equal(player.total, 1);
-  assert.equal(world.stock.clay, 1);
+  assert.equal(world.outer.clay, 1);
 });
 
 test("five pieces share a journey and retain independent work, placement and history", () => {
@@ -340,7 +341,7 @@ test("stopping midway through a batch returns converted and raw items exactly on
   until(() => player.skills.S === 2);
   act("stop");
   act("stop");
-  assert.equal(world.stock.clay, 3);
+  assert.equal(world.outer.clay, 3);
   assert.equal(world.stock.S, 2);
   assert.equal(player.play!.summary.score, 7);
 });
@@ -372,4 +373,82 @@ test("timber storage fills only the missing slots", () => {
   assert.equal(player.play!.summary.runs, 3);
   assert.equal(player.play!.summary.score, 9);
   assert.equal(player.play!.carry, null);
+});
+
+test("raw gathering feeds only the local store and logistics supplies the workshops", () => {
+  for (const resource of resources) {
+    const { world, player, start, until, act, changes } = builder();
+    start(3, "step", resource);
+    until(() => world.outer[resource] === 6);
+    act("stop");
+    assert.equal(world.stock[resource], 0);
+    const skills = { ...player.skills };
+    start(3, "haul", resource);
+    assert.ok(player.play!.truck);
+    const drive = player.play!.phase!;
+    assert.equal(drive.duration, Math.ceil(journey(player.play!.trail,drive.to!,skills).duration/2));
+    until(() => !!player.play!.carry);
+    assert.equal(world.outer[resource], 2);
+    assert.equal(world.stock[resource], 0);
+    until(() => world.stock[resource] === 4);
+    assert.equal(changes.events.at(-1)!.quantity, 4);
+    until(() => world.stock[resource] === 6);
+    assert.equal(world.outer[resource], 0);
+    assert.equal(player.play!.summary.score, 8);
+    assert.equal(player.play!.summary.runs, 8);
+    assert.deepEqual(player.skills, skills);
+    act("stop");
+    assert.equal(player.play!.truck, false);
+  }
+});
+
+test("truck capacity scales with strength and canceled freight returns only to the source", () => {
+  const { world, player, start, step, act, changes } = builder();
+  player.skills.strength = 7000;
+  world.outer.ore = 20;
+  start(3,"haul","ore");
+  step();
+  assert.equal(player.play!.extras!.length, 19);
+  assert.equal(world.outer.ore, 0);
+  act("pause");
+  act("end");
+  act("end");
+  assert.equal(world.outer.ore, 20);
+  assert.equal(world.stock.ore, 0);
+  assert.equal(changes.events.length, 0);
+});
+
+test("trucks recheck availability and free space at both ends", () => {
+  const world = newWorld();
+  const a = builder(world), b = builder(world);
+  world.outer.sand = 6;
+  world.stock.sand = 16;
+  a.start(3,"haul","sand");
+  b.start(3,"haul","sand");
+  a.step();
+  b.step();
+  assert.equal(world.outer.sand,0);
+  b.step();
+  b.step();
+  a.step();
+  a.step();
+  assert.equal(world.stock.sand,20);
+  assert.equal(world.outer.sand,2);
+  assert.equal(a.changes.events[0].quantity,2);
+  assert.equal(b.changes.events[0].quantity,2);
+  assert.ok(a.player.play!.plan!.wait);
+});
+
+test("depot roads and loading approaches exercise eight truck directions", () => {
+  const directions = new Set<number>();
+  for (const stop of Object.values(outerStops)) {
+    const path = journey(destination(stop),destination("hubBin")).points;
+    for (let i=1; i<path.length; i++) {
+      directions.add(heading(path[i-1],path[i]));
+      directions.add(heading(path[i],path[i-1]));
+    }
+  }
+  assert.equal(directions.size,8);
+  assert.equal(parseOrder({site:3,mode:"haul",material:"C"}),null);
+  assert.equal(parseOrder({site:1,mode:"haul",material:"ore"}),null);
 });

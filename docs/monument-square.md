@@ -26,6 +26,17 @@ Walking, digging, mining, chopping, sawing, heating, chiseling, stacking and ins
 
 The existing world keeps its stock, construction, skills and scores. On first access after the expansion an active old-map route ends at the plaza and returns its cargo. No new D1 migration is needed. The standalone design study retains the original scale and one-item limit.
 
+### Raw storage and logistics
+
+![Loaded kei truck facing eight compass directions](monument-square-truck.png)
+
+Clay, ore, sand and wood each have an outer depot beside their source and a separate central bin at the loading yard. The numbers in the Logistics panel read **outer → central**. Both locations target 20 units per material. Existing raw stock stays central. The new outer counts start at zero in the existing world record.
+
+- **Single step** gathering fills the nearby outer depot. Single-step processing at the kiln, drying racks, sawmill or smelter consumes central stock. Full production chains can still take their own harvest directly to the workshop.
+- **Logistics → Haul to center** equips a compact cab-over kei truck for the chosen resource. It drives at twice the builder’s current speed and carries four times their capacity, from 4 to 20 units. Driving earns no walking practice. Other players see the truck turn in eight directions and see the load in the bed.
+- On arrival, the truck picks up the smaller of available stock, free central space and its capacity. It spends one five-second tick unloading, checks space again and returns any excess to the source. Each successful delivery earns one point and logs one iteration with the delivered quantity. The truck waits and retries automatically if the source is empty or the central bin is full.
+- Pausing keeps the load. Stopping or disconnecting past the grace period returns undelivered freight to the source. Cancelled harvests also return raw pieces to the source. Returns may temporarily exceed the storage target so no materials are lost.
+
 ### Implementation
 
 - **Movement and work.** Tap a road or focus the map and use arrow keys or WASD. Off-road destinations snap to the nearest connected road. A job takes control of the avatar until stopped. Use the site buttons to inspect the active layer and the online count to see other builders. The first release uses the order panel for coordination. Tapping a building for suggested orders and a full contributor directory remain design ideas.
@@ -175,9 +186,10 @@ One account runs **one job at a time** across both monuments and all devices. On
 
 | Mode | What repeats | Example |
 | --- | --- | --- |
-| Single step | Walk to one station and stay there. Gather into its bin, or convert one stocked input into one stocked output per work tick. | Mine ore only. Harden clay only. Chisel stored square blocks only. |
+| Single step | Walk to one station and stay there. Gather into outer storage, or convert one central input into one stocked output per work tick. | Mine ore only. Harden clay only. Chisel stored square blocks only. |
 | Make & place | Choose a legal target and run the entire route from gathering through placement. Carry intermediate items directly to the next step. | Select Auto for the next legal cell, or limit work to a material such as glass. Only chisel for C. |
 | Fill storage | Run the chosen recipe from its raw source and deposit the finished unit in the final station’s output bin. | Make square blocks, chiseled blocks, beams, small bricks or glass. |
+| Haul to center | Drive one resource from its gathering site to central storage. | Supply ore for the smelter. |
 | Build from storage | Walk to the depot, collect a compatible load, walk to the monument and place each unit. Return to the depot for each new load. | Use any compatible stock, or fit only glass. |
 
 ### Walking and work ticks

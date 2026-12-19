@@ -34,6 +34,8 @@ Grant **Monument Square** under **Administration → Manage app access**. Open i
 
 Open **Skills** to track work and walking. Empty trips increase walking speed. Loaded trips build strength and unlock up to five carry slots. Each map tile covers one square metre. For a quick first level, choose **Pyramid → Single step → Gather clay** and let your builder finish five gathers. Use **Session → End session & post score** to return your load and publish your points. [Game rules and implementation notes](docs/monument-square.md)
 
+Choose **Logistics → Single step** to gather clay, ore, sand or wood into the outer depot. Switch to **Haul to center** to drive a kei truck between that depot and the workshops. The truck uses twice your walking speed and four times your carrying capacity. The map picker shows each storage site.
+
 ## Use Shared apps
 
 Grant **Shared apps** in Administration. Enter another person's Account ID and select an app to request read-only access. The owner responds from their Dashboard and can manage requests, access, and blocks under **Account → Manage sharing**. Approved views appear in **Shared apps**. [Shared apps](docs/sharing.md)

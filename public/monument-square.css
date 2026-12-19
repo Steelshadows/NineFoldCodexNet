@@ -854,3 +854,11 @@ dialog .spread {
   stroke-width: 52;
   paint-order: stroke;
 }
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tabs button {
+  min-height: 48px;
+}

@@ -49,7 +49,7 @@ async function social(db: D1Database, user: Session, now: number) {
     const { play } = JSON.parse(row.state) as Player;
     if (!play) continue;
     const { trail, phase, paused, carry, order } = play;
-    peers.push({ tag: row.tag, name: alias(row.name, row.tag), trail, phase, paused, carry, extras: play.extras,
+    peers.push({ tag: row.tag, name: alias(row.name, row.tag), trail, phase, paused, carry, extras: play.extras, truck: order?.mode === "haul", facing: play.facing,
       action: play.plan?.steps[play.plan.index]?.action, job: order ? siteNames[order.site] + " · " + modes[order.mode] : "Exploring" });
   }
   const messages = (chat.results as unknown as Message[]).reverse().map(m => ({
@@ -150,6 +150,7 @@ function restore(row: Row, now: number) {
   const world: World = row.world ? JSON.parse(row.world) : newWorld();
   // Geometry belongs to the map version. Keep all existing cells and stock.
   const layout = newWorld();
+  world.outer ??= layout.outer;
   world.sites.forEach((site, i) => {
     const { x, y, w, h } = layout.sites[i];
     Object.assign(site, { x, y, w, h });

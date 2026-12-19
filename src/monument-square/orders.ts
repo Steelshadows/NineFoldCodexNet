@@ -1,8 +1,8 @@
 import {
   type Action, type Cell, type Item, type Order, type Piece, type Site, type Skills, type World,
-  capacity, loadLimit, progress, recipes, names, skillFor, targetFor, tick,
+  capacity, raw, loadLimit, progress, recipes, names, skillFor, targetFor, tick,
 } from "./model";
-import { destination, journey, type Stop, type Trail } from "./routes";
+import { destination, journey, outerStops, type Stop, type Trail } from "./routes";
 
 export interface Step {
   action: Action;
@@ -13,6 +13,7 @@ export interface Step {
 export interface Plan {
   steps: Step[];
   index: number;
+  truck?: boolean;
   size?: number;
   unit?: number;
   target?: Cell;
@@ -37,6 +38,20 @@ export function planOrder(world: World, order: Order, skills: Skills = {}): Plan
   const add = (item: Item) => steps.push({ action: item, stop: item });
   const collect = (item: keyof typeof bins) => steps.push({ action: "pickup", stop: bins[item], pickup: item });
   if (b && b.z === b.levels) return wait("Monument complete");
+
+  if (mode === "haul" && raw(material)) {
+    plan.truck = true;
+    if (stock[material] >= capacity) return wait("Central storage full");
+    if (!world.outer[material]) return wait("Waiting for " + names[material].toLowerCase() + " at the source");
+    steps.push({ action: "pickup", stop: outerStops[material], pickup: material },
+      { action: "unload", stop: "hubBin" });
+    return plan;
+  }
+  if (mode === "step" && raw(material)) {
+    if (world.outer[material] >= capacity) return wait("Outer storage full");
+    add(material);
+    return plan;
+  }
 
   if (mode === "chain" || mode === "build") {
     const target = targetFor(b, material, mode === "build" ? stock : undefined);
@@ -101,7 +116,7 @@ export function nextPhase(world: World, site: Site, plan: Plan, trail: Trail, sk
   const { action, stop } = plan.steps[plan.index];
   const to = destination(stop, world.sites[site], action === "place" ? plan.target : undefined);
   const { duration } = journey(trail, to, skills);
-  if (duration) return { start, duration, to };
+  if (duration) return { start, duration: plan.truck ? Math.ceil(duration / 2) : duration, to };
   const skill = skillFor(action);
-  return { start, duration: skill ? progress(skills, skill).duration : action === "store" ? tick : 0 };
+  return { start, duration: skill ? progress(skills, skill).duration : action === "store" || action === "unload" ? tick : 0 };
 }

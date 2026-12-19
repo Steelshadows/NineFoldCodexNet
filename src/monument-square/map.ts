@@ -1,7 +1,7 @@
-import { buildings, overview, scene, worker } from "./art";
+import { buildings, keiTruck, warehouses, overview, scene, worker } from "./art";
 import { load, type Motion } from "./game";
 import { mapWidth, mapHeight, tick, type Action, type World } from "./model";
-import { along, avenue, clamp, stations, type Point, type Stop } from "./routes";
+import { along, avenue, heading, loadingBay, outerStops, clamp, stations, type Point, type Stop } from "./routes";
 import type { Message, Peer, Snapshot } from "./store";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -10,16 +10,20 @@ const map = document.querySelector<SVGSVGElement>("#map")!;
 const picker = $("jump") as unknown as HTMLSelectElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let cx = 11520, cy = 8650, viewWidth = 1240, tracking = false;
+let driving = false;
 let position: Point = [11520, avenue + 16];
 
 function camera() {
   if (!map.clientWidth || !map.clientHeight) return;
   const ratio = map.clientHeight / map.clientWidth;
-  const w = picker.value === "all" ? Math.max(mapWidth, mapHeight / ratio) : Math.min(viewWidth, mapHeight / ratio);
+  // Reserve space for the cab, nameplate and the two rows of map controls.
+  const minimum = tracking && driving ? 205 * map.clientWidth / Math.max(100, map.clientHeight - 112) : 0;
+  const w = picker.value === "all" ? Math.max(mapWidth, mapHeight / ratio) :
+    Math.min(Math.max(viewWidth, minimum), mapHeight / ratio);
   const h = w * ratio;
   if (tracking) {
     cx = position[0];
-    cy = position[1] - 30;
+    cy = position[1] - (driving ? 12 : 30);
   }
   const left = w >= mapWidth ? (mapWidth - w) / 2 : clamp(cx - w / 2, 0, mapWidth - w);
   const top = h >= mapHeight ? (mapHeight - h) / 2 : clamp(cy - h / 2, 0, mapHeight - h);
@@ -53,7 +57,7 @@ export function setupMap(walk: (x: number, y: number) => void) {
   const labels = document.createElementNS(map.namespaceURI!, "g");
   labels.id = "landmarks";
   map.insertBefore(labels, $("trail"));
-  $("land").innerHTML = scene();
+  $("land").innerHTML = scene() + '<g id="warehouses"></g>';
   for (const key of ["wood","clay","ore","sand","pyramid","tower","P","B"] as const) {
     const [label, x, y] = stations[key];
     const node = document.createElementNS("http://www.w3.org/2000/svg", "text");
@@ -73,6 +77,12 @@ export function setupMap(walk: (x: number, y: number) => void) {
       cx = stations[k][1];
       cy = pyramid ? 5620 : 6960;
       viewWidth = Math.max(pyramid ? 11200 : 2800, (pyramid ? 9700 : 4100) * map.clientWidth/map.clientHeight);
+    }
+    else if (k === "hubBin" || Object.values(outerStops).some(stop => stop === k)) {
+      const [x,y] = loadingBay(k as Stop);
+      cx = x + (k === "hubBin" ? 160 : x < stations[k as Stop][1] ? -80 : 80);
+      cy = y + (k === "hubBin" ? 36 : -20);
+      viewWidth = 780;
     }
     else if (Object.hasOwn(stations, k)) {
       const [, x, y] = stations[k as Stop];
@@ -126,8 +136,13 @@ export function setupMap(walk: (x: number, y: number) => void) {
   camera();
 }
 
-let drawn = "";
+let drawn = "", inventory = "";
 export function drawSites(world: World) {
+  const stock = JSON.stringify([world.outer,world.stock]);
+  if (stock !== inventory) {
+    inventory = stock;
+    $("warehouses").innerHTML = warehouses(world);
+  }
   const version = JSON.stringify(world.sites);
   if (version === drawn) return;
   drawn = version;
@@ -149,6 +164,7 @@ const crowd = new Map<string, SVGGElement>();
 const speech = new Map<string, { el: HTMLDivElement; until: number }>();
 
 function drawBuilder(group: Element, m: Motion, hat: string, shirt: string, name: string, action?: Action) {
+  if (m.truck) return;
   const pose = m.paused !== null ? undefined : m.phase?.to ? "walk" : action;
   const items = load(m);
   const signature = JSON.stringify([pose, items, hat, shirt, name]);
@@ -156,6 +172,16 @@ function drawBuilder(group: Element, m: Motion, hat: string, shirt: string, name
   group.setAttribute("data-pose", signature);
   const ring = group.id === "me" ? '<ellipse rx="23" ry="9" stroke="white" stroke-width="4" fill="#ed943d"/>' : "";
   group.innerHTML = ring + worker(hat, shirt, name, items, pose);
+}
+
+function drive(group: Element, m: Motion, remaining: Point[], name: string, accent: string) {
+  const end = m.phase?.to;
+  const direction = remaining.length > 1 ? heading(remaining[0],remaining[1]) :
+    end && end.length > 1 ? heading(end[end.length-2],end[end.length-1]) : m.facing ?? 1;
+  const pose = ["kei",direction,m.carry,m.extras?.length,name,accent].join("|");
+  if (group.getAttribute("data-pose") === pose) return;
+  group.setAttribute("data-pose",pose);
+  group.innerHTML = keiTruck(direction,load(m),name,accent);
 }
 
 function updatePeer(peer: Peer, index: number) {
@@ -172,6 +198,10 @@ function updatePeer(peer: Peer, index: number) {
 export function drawPlayers(snapshot: Snapshot, messages: Message[]) {
   const { peers, player, now } = snapshot;
   const play = player.play;
+  if (driving !== !!play?.truck) {
+    driving = !!play?.truck;
+    if (tracking) camera();
+  }
   $("online").textContent = (peers.length + Number(!!play)) + " online";
   if (play) drawBuilder($("me"), play, "#ff912a", "#ed7036", "You", play.plan?.steps[play.plan.index]?.action);
   else {
@@ -213,7 +243,7 @@ function placeAvatar(group: Element, tag: string, [x, y]: Point, carrying: boole
   }
   const v = map.viewBox.baseVal;
   const left = (x - v.x) / v.width;
-  const top = y - (carrying ? 96 : 55);
+  const top = y - (group.querySelector("[data-facing]") ? 118 : carrying ? 96 : 55);
   const visible = left >= 0 && left <= 1 && y >= v.y && y <= v.y + v.height;
   bubble.el.hidden = !visible;
   if (!visible) return;
@@ -233,14 +263,18 @@ export function animate(snapshot: Snapshot, now: number) {
   position = point;
   if (tracking && moved) camera();
   if (player.play.phase?.to) $("trail").querySelector("polyline")?.setAttribute("points", remaining.join(" "));
-  const localTop = point[1] - (player.play.carry ? 96 : 55);
+  if (player.play.truck) drive($("me"),player.play,remaining,"You","#ef832a");
+  const localTop = point[1] - (player.play.truck ? 118 : player.play.carry ? 96 : 55);
   placeAvatar($("me"), player.tag, point, !!player.play.carry, now, localTop);
   // Separate builders at the same station so names and loads remain visible.
   const occupied = [point];
   for (const peer of peers) {
-    const [x, y] = location(peer, now).trail.at(-1)!;
+    const motion = location(peer, now);
+    const [x, y] = motion.trail.at(-1)!;
+    if (peer.truck) drive(crowd.get(peer.tag)!,peer,motion.remaining,peer.name,"#278ace");
     let u = x;
-    while (occupied.some(([a, b]) => Math.abs(a - u) < 108 && Math.abs(b - y) < 28)) u += 110;
+    const gap = peer.truck || player.play.truck ? 166 : 110;
+    while (occupied.some(([a, b]) => Math.abs(a - u) < gap && Math.abs(b - y) < 45)) u += gap;
     occupied.push([u, y]);
     placeAvatar(crowd.get(peer.tag)!, peer.tag, [u, y], !!peer.carry, now, localTop);
   }
