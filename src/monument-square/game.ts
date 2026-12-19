@@ -1,8 +1,8 @@
 import {
   type Action, type Item, type Order, type Skills, type World, actions, capacity, fill, modes,
-  names, parseOrder, recipes, siteNames, skillFor, tick,
+  names, pixelsPerMetre, targetFor, parseOrder, recipes, siteNames, skillFor, tick,
 } from "./model";
-import { along, journey, road, type Trail } from "./routes";
+import { along, avenue, journey, road, type Trail } from "./routes";
 import { nextPhase, planOrder, type Phase, type Plan } from "./orders";
 
 export const lease = 60_000;
@@ -20,6 +20,7 @@ export interface Motion {
   phase: Phase | null;
   paused: number | null;
   carry: Item | null;
+  extras?: Item[];
 }
 export interface Play extends Motion {
   summary: Summary;
@@ -62,34 +63,52 @@ export function newPlayer(): Player {
 export function join(p: Player, now: number) {
   p.play ??= {
     summary: { id: crypto.randomUUID(), started: now, score: 0, runs: 0, placed: 0, travel: 0, jobs: {} },
-    order: null, plan: null, phase: null, paused: null, carry: null, sequence: 0, trail: road(1580, 1120),
+    order: null, plan: null, phase: null, paused: null, carry: null, sequence: 0, trail: road(11520, avenue + 16),
   };
 }
 
-function returnItem(world: World, play: Play) {
-  if (play.carry) world.stock[play.carry]++;
-  play.carry = null;
+export function load(play: Motion): Item[] {
+  return play.carry ? [play.carry, ...(play.extras ?? [])] : [];
 }
 
-function interrupt(play: Play, now: number) {
+function setLoad(play: Play, items: Item[]) {
+  play.carry = items[0] ?? null;
+  play.extras = items.slice(1);
+}
+
+function returnItem(world: World, play: Play) {
+  for (const item of load(play)) world.stock[item]++;
+  setLoad(play, []);
+}
+
+function travel(p: Player, play: Play, to: Trail, elapsed: number, duration: number) {
+  const skill = play.carry ? "strength" : "speed";
+  const metres = journey(play.trail, to).length / pixelsPerMetre * elapsed / duration;
+  if (metres > 0) p.skills[skill] = (p.skills[skill] ?? 0) + metres;
+  play.summary.travel += elapsed;
+}
+
+function interrupt(p: Player, now: number) {
+  const play = p.play!;
   const { phase } = play;
   if (phase?.to) {
     const elapsed = Math.min(phase.duration, Math.max(0, (play.paused ?? now) - phase.start));
+    travel(p, play, phase.to, elapsed, phase.duration);
     play.trail = along(play.trail, phase.to, elapsed / phase.duration).trail;
-    play.summary.travel += elapsed;
   }
   play.phase = null;
 }
 
-function stop(world: World, play: Play, now: number) {
-  interrupt(play, now);
+function stop(world: World, p: Player, now: number) {
+  const play = p.play!;
+  interrupt(p, now);
   returnItem(world, play);
   play.paused = play.order = play.plan = null;
 }
 
 export function close(world: World, p: Player, now: number) {
   if (!p.play) return;
-  stop(world, p.play, now);
+  stop(world, p, now);
   p.receipt = p.play.summary;
   p.total += p.receipt.score;
   p.play = null;
@@ -107,8 +126,8 @@ function prepare(world: World, p: Player, at: number) {
   const play = p.play!;
   const order = play.order!;
   const b = world.sites[order.site];
-  if (b && b.z === b.levels) return stop(world, play, at);
-  const plan = play.plan ??= planOrder(world, order);
+  if (b && b.z === b.levels) return stop(world, p, at);
+  const plan = play.plan ??= planOrder(world, order, p.skills);
   // Someone may have finished the layer or fitted this scaffold part while
   // we were in transit. Never project an old cell onto a new, unreachable roof.
   if (plan.target && (plan.target.z !== b.z ||
@@ -121,8 +140,9 @@ function prepare(world: World, p: Player, at: number) {
   const item = plan.steps[plan.index].pickup;
   if (!item || play.carry) throw Error("Invalid pickup");
   if (!world.stock[item]) return retry(world, play, at, "Stock taken · checking again");
-  world.stock[item]--;
-  play.carry = item;
+  plan.size = Math.min(plan.size ?? 1, world.stock[item]);
+  world.stock[item] -= plan.size;
+  setLoad(play, Array(plan.size).fill(item));
   plan.index++;
   prepare(world, p, at);
 }
@@ -135,7 +155,9 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
   const { action, input } = plan.steps[plan.index];
   const b = world.sites[order.site];
   const last = plan.index === plan.steps.length - 1;
-  const held = play.carry;
+  const size = plan.size ?? 1, unit = plan.unit ?? 0;
+  const items = load(play);
+  const held = items[last ? 0 : unit] ?? null;
   const cell = plan.target;
   const skill = skillFor(action);
   const lost = () => retry(world, play, at, "Another builder finished first · retrying");
@@ -143,12 +165,12 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
   if (action === "place") {
     if (!cell || held !== cell.m || !fill(b, cell)) return lost();
     summary.placed++;
-    play.carry = null;
+    setLoad(play, items.slice(1));
     if (b.z !== cell.z) changes.notices.push(siteNames[order.site] + " · " +
       (order.site ? "floor " : "tier ") + b.z + " complete!");
   } else if (action === "post" || action === "deck") {
     if (!cell || cell.z !== b.z || b.access >= b.z || b.post !== (action === "deck") || held !== plan.support) return lost();
-    play.carry = null;
+    setLoad(play, items.slice(1));
     b.post = !b.post;
     if (!b.post) {
       b.access++;
@@ -156,7 +178,8 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
     }
   } else if (action === "store") {
     if (!held || held !== order.material) throw Error("Invalid delivery");
-    returnItem(world, play);
+    world.stock[held]++;
+    setLoad(play, items.slice(1));
   } else if (action === "pickup") {
     throw Error("Unexpected pickup");
   } else if (order.mode === "step") {
@@ -165,8 +188,13 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
     world.stock[action]++;
   } else {
     if (held !== (recipes[action].at(-2) ?? null)) throw Error("Invalid input");
-    play.carry = action;
-    if (last) returnItem(world, play);
+    if (last) {
+      world.stock[action]++;
+      setLoad(play, items.slice(1));
+    } else {
+      items[unit] = action;
+      setLoad(play, items);
+    }
   }
 
   const description = plan.support ? "Scaffold" : modes[order.mode] + " · " +
@@ -175,7 +203,11 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
   const counts = summary.jobs[job] ??= { runs: 0, steps: 0, attempts: 0 };
   // A stopped chain keeps its own iteration in the log. The two halves of
   // a scaffold refer to the same rise even when different builders fit them.
-  const iteration = plan.iteration ??= plan.support ? cell!.z : ++counts.attempts;
+  if (plan.iteration === undefined) {
+    plan.iteration = plan.support ? cell!.z : counts.attempts + 1;
+    counts.attempts += size;
+  }
+  const iteration = plan.iteration + unit;
   const finished = last && action !== "post";
   if (skill) {
     p.skills[skill] = (p.skills[skill] ?? 0) + 1;
@@ -192,8 +224,18 @@ function complete(world: World, p: Player, at: number, changes: Changes) {
     summary.runs++;
     counts.runs++;
   }
-  if (last) play.plan = null;
-  else plan.index++;
+  if (unit + 1 < size) {
+    plan.unit = unit + 1;
+    if (action === "place") {
+      const next = targetFor(b, cell!.m);
+      if (!next || next.z !== cell!.z) return retry(world, play, at, "Layer changed · checking access");
+      plan.target = next;
+    }
+  } else if (last) play.plan = null;
+  else {
+    plan.index++;
+    plan.unit = 0;
+  }
   prepare(world, p, at);
 }
 
@@ -206,8 +248,8 @@ export function advance(world: World, p: Player, now: number, changes: Changes) 
     const phase: Phase = play.phase;
     const at = phase.start + phase.duration;
     if (phase.to) {
+      travel(p, play, phase.to, phase.duration, phase.duration);
       play.trail = phase.to;
-      play.summary.travel += phase.duration;
       play.phase = null;
       if (play.order) prepare(world, p, at);
     } else if (play.plan?.wait) {
@@ -225,7 +267,7 @@ export function command(world: World, p: Player, data: Record<string, unknown>, 
       const order = parseOrder(data);
       if (!order) return "Choose a valid job and material.";
       if (play.order) return "Stop your current job first.";
-      interrupt(play, now);
+      interrupt(p, now);
       play.order = order;
       prepare(world, p, now);
       break;
@@ -234,10 +276,10 @@ export function command(world: World, p: Player, data: Record<string, unknown>, 
       if (play.order) return "Stop your job to roam.";
       const { x, y } = data;
       if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return "Invalid destination.";
-      interrupt(play, now);
+      interrupt(p, now);
       const to = road(x, y);
-      const { length } = journey(play.trail, to);
-      if (length) play.phase = { start: now, duration: Math.ceil(length * tick / 360), to };
+      const { length, duration } = journey(play.trail, to, p.skills);
+      if (length) play.phase = { start: now, duration, to };
       break;
     }
     case "pause":
@@ -250,7 +292,7 @@ export function command(world: World, p: Player, data: Record<string, unknown>, 
       }
       break;
     case "stop":
-      stop(world, play, now);
+      stop(world, p, now);
       break;
     case "end":
       close(world, p, now);

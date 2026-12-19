@@ -1,10 +1,11 @@
+import { avenue, road } from "./routes";
 import type { Session } from "../auth";
 import { advance, close, command, join, lease, newPlayer, type Changes, type Motion, type Player } from "./game";
-import { key, modes, newWorld, siteNames, type World } from "./model";
+import { type Action, key, modes, newWorld, siteNames, type World } from "./model";
 
 interface Row { revision: number; world: string | null; player: string | null; seen: number | null }
 interface BuilderRow { tag: string; name: string | null; score: number; state: string }
-export interface Peer extends Motion { tag: string; name: string; job: string }
+export interface Peer extends Motion { tag: string; name: string; job: string; action?: Action }
 export interface Message { id: number; tag: string | null; name: string; time: number; body: string; flagged: number }
 export interface Snapshot {
   now: number;
@@ -48,8 +49,8 @@ async function social(db: D1Database, user: Session, now: number) {
     const { play } = JSON.parse(row.state) as Player;
     if (!play) continue;
     const { trail, phase, paused, carry, order } = play;
-    peers.push({ tag: row.tag, name: alias(row.name, row.tag), trail, phase, paused, carry,
-      job: order ? siteNames[order.site] + " · " + modes[order.mode] : "Exploring" });
+    peers.push({ tag: row.tag, name: alias(row.name, row.tag), trail, phase, paused, carry, extras: play.extras,
+      action: play.plan?.steps[play.plan.index]?.action, job: order ? siteNames[order.site] + " · " + modes[order.mode] : "Exploring" });
   }
   const messages = (chat.results as unknown as Message[]).reverse().map(m => ({
     ...m, name: m.tag ? alias(m.name, m.tag) : "Square",
@@ -145,13 +146,30 @@ function apply(world: World, player: Player, user: Session, data: Record<string,
   return command(world, player, data, now);
 }
 
+function restore(row: Row, now: number) {
+  const world: World = row.world ? JSON.parse(row.world) : newWorld();
+  // Geometry belongs to the map version. Keep all existing cells and stock.
+  const layout = newWorld();
+  world.sites.forEach((site, i) => {
+    const { x, y, w, h } = layout.sites[i];
+    Object.assign(site, { x, y, w, h });
+  });
+  const player: Player = row.player ? JSON.parse(row.player) : newPlayer();
+  // A pre-expansion route uses obsolete coordinates. Return its cargo once.
+  if (player.play && player.play.trail[0][1] === 1100) {
+    player.play.phase = null;
+    command(world, player, { action: "stop" }, now);
+    player.play.trail = road(11520, avenue + 16);
+  }
+  return { world, player };
+}
+
 const attempts = 5;
 export async function playGame(db: D1Database, user: Session, data: Record<string, unknown>): Promise<Snapshot | null> {
   for (let attempt = 0; attempt < attempts; attempt++) {
     const row = await load(db, user.userId);
     const now = Date.now();
-    const world: World = row.world ? JSON.parse(row.world) : newWorld();
-    const player: Player = row.player ? JSON.parse(row.player) : newPlayer();
+    const { world, player } = restore(row, now);
     const edit: Edit = { events: [], notices: [] };
     if (row.seen !== null && now - row.seen >= lease) {
       // Expired tabs cannot claim work beyond their last confirmed presence.
@@ -174,8 +192,7 @@ export async function closeGame(db: D1Database, id: string, staleOnly = false) {
     const row = await load(db, id);
     const now = Date.now();
     if (!row.player || row.seen === null || (staleOnly && now - row.seen < lease)) return;
-    const player: Player = JSON.parse(row.player);
-    const world: World = JSON.parse(row.world!);
+    const { world, player } = restore(row, now);
     const changes: Changes = { events: [], notices: [] };
     const ended = now - row.seen >= lease ? row.seen : now;
     advance(world, player, ended, changes);

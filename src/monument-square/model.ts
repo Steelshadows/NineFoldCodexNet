@@ -21,10 +21,10 @@ export const actions = {
   pickup: "Collect stock", store: "Store timber",
 };
 export type Action = keyof typeof actions;
-export type Skill = Item | "place" | "scaffold";
+export type Skill = Item | "place" | "scaffold" | "speed" | "strength";
 export type Skills = Partial<Record<Skill, number>>;
-export const skillNames = Object.keys(names).concat("place", "scaffold") as Skill[];
-export const skillLabel = (k: Skill) => k === "scaffold" ? "Scaffolding" : actions[k];
+export const skillNames = Object.keys(names).concat("place", "scaffold", "speed", "strength") as Skill[];
+export const skillLabel = (k: Skill) => k === "speed" ? "Speed" : k === "strength" ? "Strength" : k === "scaffold" ? "Scaffolding" : actions[k];
 
 export function skillFor(action: Action): Skill | null {
   if (action === "store" || action === "pickup") return null;
@@ -34,10 +34,16 @@ export function skillFor(action: Action): Skill | null {
 
 export function progress(skills: Skills, skill: Skill) {
   const count = skills[skill] ?? 0;
-  const thresholds = [0, 5, 20, 50, 100, 200];
+  const thresholds = skill === "speed" || skill === "strength" ? [0, 500, 1500, 3500, 7000] : [0, 5, 20, 50, 100, 200];
   const level = thresholds.filter(n => n <= count).length;
   return { count, level, next: thresholds[level] ?? null, duration: tick - (level - 1) * 500 };
 }
+
+export const loadLimit = (skills: Skills) => progress(skills, "strength").level;
+export const speed = (skills: Skills) => 3 + (progress(skills, "speed").level - 1) * 0.5;
+export const halfTile = 32;
+export const pixelsPerMetre = Math.SQRT2 * halfTile;
+export const mapWidth = 22400, mapHeight = 12800;
 
 export const modes = { chain: "Make & place", stock: "Fill storage", build: "Build from storage", step: "Single step" };
 export type Mode = keyof typeof modes;
@@ -77,9 +83,9 @@ export function newWorld(): World {
   return {
     stock: { S: 0, C: 0, B: 0, G: 0, M: 0, clay: 0, ore: 0, sand: 0, wood: 0, P: 0, T: 0 },
     sites: [
-      { ...initial, key: "pyramid", x: 1280, y: 840, w: 1.5, h: 2.4, base: 150, levels: 75,
+      { ...initial, key: "pyramid", x: 6272, y: 5840, w: halfTile, h: 40, base: 150, levels: 75,
         total: 573800, left: 22500, beams: 0, remaining: { S: 551300, C: 22500 }, cursor: {} },
-      { ...initial, key: "tower", x: 1915, y: 860, w: 3.8, h: 24, base: 35, levels: 12,
+      { ...initial, key: "tower", x: 13376, y: 7664, w: halfTile, h: 120, base: 35, levels: 12,
         total: 14700, left: 1225, beams: 245, remaining: { B: 2940, M: 7056, G: 4704 }, cursor: {} },
     ],
   };

@@ -1,6 +1,6 @@
-import { buildings, scene, worker } from "./art";
-import type { Motion } from "./game";
-import { tick, type World } from "./model";
+import { buildings, overview, scene, worker } from "./art";
+import { load, type Motion } from "./game";
+import { mapWidth, mapHeight, tick, type Action, type World } from "./model";
 import { along, avenue, clamp, stations, type Point, type Stop } from "./routes";
 import type { Message, Peer, Snapshot } from "./store";
 
@@ -9,25 +9,29 @@ const map = document.querySelector<SVGSVGElement>("#map")!;
 // Workers' HTMLRewriter and the DOM define incompatible Element.remove types.
 const picker = $("jump") as unknown as HTMLSelectElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let cx = 1590, cy = 981, viewWidth = 1240, tracking = false;
-let position: Point = [1580, 1120];
+let cx = 11520, cy = 8650, viewWidth = 1240, tracking = false;
+let position: Point = [11520, avenue + 16];
 
 function camera() {
   if (!map.clientWidth || !map.clientHeight) return;
   const ratio = map.clientHeight / map.clientWidth;
-  const w = picker.value === "all" ? Math.max(3200, 1900 / ratio) : Math.min(viewWidth, 1900 / ratio);
+  const w = picker.value === "all" ? Math.max(mapWidth, mapHeight / ratio) : Math.min(viewWidth, mapHeight / ratio);
   const h = w * ratio;
   if (tracking) {
     cx = position[0];
     cy = position[1] - 30;
   }
-  const left = w >= 3200 ? (3200 - w) / 2 : clamp(cx - w / 2, 0, 3200 - w);
-  const top = h >= 1900 ? (1900 - h) / 2 : clamp(cy - h / 2, 0, 1900 - h);
+  const left = w >= mapWidth ? (mapWidth - w) / 2 : clamp(cx - w / 2, 0, mapWidth - w);
+  const top = h >= mapHeight ? (mapHeight - h) / 2 : clamp(cy - h / 2, 0, mapHeight - h);
+  const far = w > 4200;
+  $("land").style.display = far ? "none" : "";
+  $("overview").style.display = far ? "" : "none";
+  $("landmarks").style.display = picker.value === "all" ? "" : "none";
   map.setAttribute("viewBox", [left, top, w, h].join(" "));
 }
 
 export function follow(enabled: boolean) {
-  if (enabled && !tracking) viewWidth = Math.min(viewWidth, 790);
+  if (enabled && !tracking) viewWidth = Math.min(viewWidth, 640);
   tracking = enabled;
   picker.value = "pan";
   $("follow").textContent = enabled ? "Following" : "Follow";
@@ -36,19 +40,40 @@ export function follow(enabled: boolean) {
 }
 
 function zoom(f: number) {
-  viewWidth = clamp(Math.min(map.viewBox.baseVal.width, 1900 * map.clientWidth / map.clientHeight) * f, 340, 3300);
+  viewWidth = clamp(Math.min(map.viewBox.baseVal.width, mapHeight * map.clientWidth / map.clientHeight) * f, 340, mapWidth);
   picker.value = "pan";
   camera();
 }
 
 export function setupMap(walk: (x: number, y: number) => void) {
+  const background = document.createElementNS(map.namespaceURI!, "g");
+  background.id = "overview";
+  background.innerHTML = overview();
+  map.insertBefore(background, $("land"));
+  const labels = document.createElementNS(map.namespaceURI!, "g");
+  labels.id = "landmarks";
+  map.insertBefore(labels, $("trail"));
   $("land").innerHTML = scene();
+  for (const key of ["wood","clay","ore","sand","pyramid","tower","P","B"] as const) {
+    const [label, x, y] = stations[key];
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    node.textContent = label;
+    node.setAttribute("x", String(clamp(x, 2150, mapWidth - 2150)));
+    node.setAttribute("y", String(key === "pyramid" ? 6000 : key === "tower" ? 7400 : key === "P" ? 9950 : key === "sand" ? 10000 : key === "B" ? 8780 : y + 1000));
+    labels.appendChild(node);
+  }
   picker.onchange = () => {
     const k = picker.value;
     follow(false);
     picker.value = k;
-    if (k === "hub") { cx = 1590; cy = 981; viewWidth = 1240; }
-    else if (k === "all") { cx = 1600; cy = 950; }
+    if (k === "hub") { cx = 11520; cy = 8650; viewWidth = 1240; }
+    else if (k === "all") { cx = mapWidth/2; cy = mapHeight/2; }
+    else if (k === "pyramid" || k === "tower") {
+      const pyramid = k === "pyramid";
+      cx = stations[k][1];
+      cy = pyramid ? 5620 : 6960;
+      viewWidth = Math.max(pyramid ? 11200 : 2800, (pyramid ? 9700 : 4100) * map.clientWidth/map.clientHeight);
+    }
     else if (Object.hasOwn(stations, k)) {
       const [, x, y] = stations[k as Stop];
       cx = x;
@@ -75,8 +100,8 @@ export function setupMap(walk: (x: number, y: number) => void) {
     }
     if (!drag.pan) return;
     const scale = map.viewBox.baseVal.width / map.clientWidth;
-    cx = clamp(drag.cx - dx * scale, 0, 3200);
-    cy = clamp(drag.cy - dy * scale, 0, 1900);
+    cx = clamp(drag.cx - dx * scale, 0, mapWidth);
+    cy = clamp(drag.cy - dy * scale, 0, mapHeight);
     camera();
   };
   map.onpointercancel = () => { drag = null; };
@@ -123,6 +148,16 @@ function location(m: Motion, now: number) {
 const crowd = new Map<string, SVGGElement>();
 const speech = new Map<string, { el: HTMLDivElement; until: number }>();
 
+function drawBuilder(group: Element, m: Motion, hat: string, shirt: string, name: string, action?: Action) {
+  const pose = m.paused !== null ? undefined : m.phase?.to ? "walk" : action;
+  const items = load(m);
+  const signature = JSON.stringify([pose, items, hat, shirt, name]);
+  if (group.getAttribute("data-pose") === signature) return;
+  group.setAttribute("data-pose", signature);
+  const ring = group.id === "me" ? '<ellipse rx="23" ry="9" stroke="white" stroke-width="4" fill="#ed943d"/>' : "";
+  group.innerHTML = ring + worker(hat, shirt, name, items, pose);
+}
+
 function updatePeer(peer: Peer, index: number) {
   let group = crowd.get(peer.tag);
   if (!group) {
@@ -131,15 +166,18 @@ function updatePeer(peer: Peer, index: number) {
     $("crowd").appendChild(group);
   }
   const palette = ["#4c82d6", "#bc5075", "#2c9367", "#9955af"];
-  group.innerHTML = worker(0, 0, palette[index % 4], palette[(index + 2) % 4], peer.name, peer.carry);
+  drawBuilder(group, peer, palette[index % 4], palette[(index + 2) % 4], peer.name, peer.action);
 }
 
 export function drawPlayers(snapshot: Snapshot, messages: Message[]) {
   const { peers, player, now } = snapshot;
   const play = player.play;
   $("online").textContent = (peers.length + Number(!!play)) + " online";
-  $("me").innerHTML = play ? '<ellipse rx="23" ry="9" stroke="white" stroke-width="4" fill="#ed943d"/>' +
-    worker(0, 0, "#ff912a", "#ed7036", "You", play.carry) : "";
+  if (play) drawBuilder($("me"), play, "#ff912a", "#ed7036", "You", play.plan?.steps[play.plan.index]?.action);
+  else {
+    $("me").replaceChildren();
+    $("me").removeAttribute("data-pose");
+  }
   for (const [tag, group] of crowd) {
     if (peers.some(p => p.tag === tag)) continue;
     group.remove();
@@ -202,7 +240,7 @@ export function animate(snapshot: Snapshot, now: number) {
   for (const peer of peers) {
     const [x, y] = location(peer, now).trail.at(-1)!;
     let u = x;
-    while (occupied.some(([a, b]) => Math.abs(a - u) < 52 && Math.abs(b - y) < 28)) u += 66;
+    while (occupied.some(([a, b]) => Math.abs(a - u) < 108 && Math.abs(b - y) < 28)) u += 110;
     occupied.push([u, y]);
     placeAvatar(crowd.get(peer.tag)!, peer.tag, [u, y], !!peer.carry, now, localTop);
   }

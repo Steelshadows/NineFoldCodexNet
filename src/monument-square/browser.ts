@@ -1,7 +1,7 @@
 import { icon, units } from "./art";
 import { animate, drawPlayers, drawSites, follow, setupMap } from "./map";
 import {
-  actions, api, capacity, names, newWorld, options, progress, skillFor, skillLabel, skillNames,
+  actions, api, capacity, loadLimit, speed, names, newWorld, options, progress, skillFor, skillLabel, skillNames,
   type Mode, type Order, type Site, type Skill,
 } from "./model";
 import { nextPhase, planOrder } from "./orders";
@@ -127,7 +127,10 @@ function enter() {
 
 function practice(k: Skill) {
   const info = progress(snapshot!.player.skills, k);
-  return skillLabel(k) + " · Lv " + info.level + " · " + (info.duration / 1000).toFixed(1) + "s";
+  const value = k === "speed" ? speed(snapshot!.player.skills) + " m/s" :
+    k === "strength" ? info.level + (info.level === 1 ? " item" : " items") :
+      (info.duration / 1000).toFixed(1) + "s";
+  return skillLabel(k) + " · Lv " + info.level + " · " + value;
 }
 
 function chooseSite(site: Site) {
@@ -157,7 +160,7 @@ function renderOrders() {
   const { site, material } = selected;
   const b = world.sites[site];
   const complete = b && b.z === b.levels;
-  const plan = play.plan ?? planOrder(world, selected);
+  const plan = play.plan ?? planOrder(world, selected, player.skills);
   const step = plan.steps[plan.index];
   const phase = play.phase ?? nextPhase(world, site, plan, play.trail, player.skills, snapshot.now);
   const walking = !!phase.to;
@@ -169,14 +172,15 @@ function renderOrders() {
     : item === "auto" ? "Auto" : selected.mode === "step" ? actions[item] : names[item];
   text("task", roaming ? "Exploring" : plan.wait || (!order ? title
     : walking ? "Walking to the " + name : actions[step.action] + " · " + name));
-  const holding = carry ? "Carrying 1 " + units[carry] + " · " : "";
+  const holding = carry ? (play.extras?.length ? "Carrying " + (1 + play.extras.length) +
+    "/" + loadLimit(player.skills) + " items" : "Carrying 1 " + units[carry]) + " · " : "";
   text("detail", roaming ? "Tap a road to change direction." : plan.wait ?
     (order ? "Waiting automatically · Stop to change jobs" : "Choose another order or explore.")
-    : !order ? "Tap to roam · " + (phase.duration / 1000) + "s " + (walking ? "walk to the " : "at the ") + name
+    : !order ? "Tap to roam · " + (phase.duration / 1000).toFixed(1) + "s " + (walking ? "walk to the " : "at the ") + name
     : holding + (paused ? "Paused in place" : walking ? "Next · " + actions[step.action] : "Stop job to roam"));
-  const skill = plan.steps.slice(plan.index).map(s => skillFor(s.action)).find(k => k !== null);
+  const skill = play.phase?.to ? (carry ? "strength" : "speed") : plan.steps.slice(plan.index).map(s => skillFor(s.action)).find(k => k !== null);
   const training = skill && progress(player.skills, skill);
-  text("practice", skill && training ? practice(skill) + (training.next ? " · " + training.count + "/" + training.next : " · Max")
+  text("practice", skill && training ? practice(skill) + (training.next ? " · " + Math.floor(training.count) + "/" + training.next + (play.phase?.to ? " m" : "") : " · Max")
     : "Every completed work step trains a skill.");
   text("run", order ? paused ? "Resume" : "Pause" : "Start job");
   button("run").disabled = !!complete && !order;
@@ -193,14 +197,17 @@ function renderOrders() {
   text("binLabel", selected.mode === "step" ? "Step" : "Material");
   renderBins(snapshot, !!order);
 
-  const route = plan.steps.map((s, i) => i === plan.index ? "<b>" + actions[s.action] + "</b>" : actions[s.action]).join(" → ");
+  const batch = (plan.size ?? 1) > 1 ? " " + ((plan.unit ?? 0) + 1) + "/" + plan.size : "";
+  const route = plan.steps.map((s, i) => i === plan.index ?
+    "<b>" + actions[s.action] + (s.pickup ? "" : batch) + "</b>" : actions[s.action]).join(" → ");
   $("route").innerHTML = route + (plan.support ? (plan.support === "T" ? " → Lay plank" : "") + " → Resume build" : "") ||
     plan.wait || "Choose work";
   const status = !b ? "Timber depots" : complete ? "Monument complete" : b.access < b.z ?
     b.post ? "Stick fitted · plank next" : "Access needed · stick then plank" : b.z ? "Scaffold ready" : "Ground level";
   const target = plan.target;
   const stock = world.stock;
-  $("access").innerHTML = "<strong>" + status + "</strong>Wood " + stock.wood + " · Planks " + stock.P + " · Sticks " + stock.T +
+  $("access").innerHTML = "<strong>" + status + "</strong>" +
+    speed(player.skills) + " m/s · Capacity " + loadLimit(player.skills) + " · 1 m² tiles<br>Wood " + stock.wood + " · Planks " + stock.P + " · Sticks " + stock.T +
     (target ? "<br>Target · " + names[target.m] + " · row " + (target.i + 1) + ", column " + (target.j + 1) : "") +
     (b ? "<br>" + b.built.toLocaleString() + " / " + b.total.toLocaleString() + " cells" : "<br>Each stick uses one plank at the sawmill.");
   text("points", play.summary.score + (play.summary.score === 1 ? " pt" : " pts"));
@@ -304,12 +311,14 @@ function openSheet(view: typeof sheetView, title: string) {
 function showSkills() {
   if (!snapshot) return;
   openSheet("skills", "Your skills");
-  append("p", "Practice stays with you across sessions. Each level saves half a second on that step.");
-  for (const k of skillNames) {
+  append("p", "Walking empty trains speed. Walking with a load trains strength, up to five items. Work levels save half a second per step.");
+  for (const k of [...skillNames.slice(-2), ...skillNames.slice(0,-2)]) {
     const { count, next } = progress(snapshot.player.skills, k);
     const row = append("div", "");
     append("strong", practice(k), row);
-    append("small", count + " completed · " + (next ? (next - count) + " to next level" : "Max level"), row);
+    const unit = k === "strength" || k === "speed" ? " m" : " steps";
+    append("small", Math.floor(count) + unit + " completed · " +
+      (next ? Math.ceil(next-count) + unit + " to next level" : "Max level"), row);
   }
 }
 
@@ -347,7 +356,7 @@ function showPeople() {
   append("div", snapshot.name + " · You");
   for (const peer of snapshot.peers) {
     append("div", peer.name + " · " + peer.job + (peer.paused ? " · Paused" : "") +
-      (peer.carry ? " · Carrying 1 " + units[peer.carry] : ""));
+      (peer.extras?.length ? " · Carrying " + (1+peer.extras.length) + " items" : peer.carry ? " · Carrying 1 " + units[peer.carry] : ""));
   }
 }
 

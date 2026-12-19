@@ -1,4 +1,4 @@
-import { side, kind, type Building, type Item } from "./model";
+import { side, kind, mapWidth, mapHeight, type Action, type Building, type Item } from "./model";
 import { avenue, stations, tile, landing, type Point } from "./routes";
 
 export function icon(m: Item | "auto") {
@@ -118,6 +118,25 @@ function sign(x: number, y: number, t: string) {
   const w = t.length * 10 + 26;
   return rect(x - w / 2, y - 23, w, 33, "#193f38e8", 13) + label(x, y, t, "#fffbea", 17);
 }
+// Keep the full-map view lightweight even on a narrow phone.
+export function overview() {
+  let a = rect(0, 0, mapWidth, mapHeight, "#bdda86");
+  seed = 43;
+  for (let i=0; i<175; i++) {
+    const x = random()*mapWidth, y = random()*mapHeight;
+    if (Math.abs(y-avenue) > 350) a += diamond(x,y,120,60,"#8cbf68");
+  }
+  a += rect(250, avenue-58, mapWidth-500,116,"#fff0bf",56);
+  for (const [,x,y] of Object.values(stations)) {
+    a += rect(x-48,Math.min(y,avenue),96,Math.abs(y-avenue),"#fff0bf");
+  }
+  for (const [k,palette] of [["wood",colors.P],["ore",colors.ore],["sand",colors.sand],["clay",colors.clay]] as const) {
+    const [,x,y] = stations[k];
+    a += cube(x,y,380,190,230,palette);
+  }
+  return a;
+}
+
 export function scene() {
   seed = 167;
   let grass = rect(0, 0, 320, 160, "#bdda86");
@@ -134,32 +153,37 @@ export function scene() {
     diamond(32, 16, 32, 16, "#f6e5bb", "#dbc89e") +
     "</pattern>";
   for (let i = 0; i < 5; i++) a += '<g id="tree' + i + '">' + tree(0, 0, 0.7 + random() * 0.8) + "</g>";
-  a += "</defs>" + rect(0, 0, 3200, 1900, "url(#grass)");
+  a += '<pattern id="turf" width="64" height="32" patternUnits="userSpaceOnUse">' +
+    diamond(32,16,32,16,"#c0df8b44","#a7ca75") + "</pattern></defs>";
+  a += rect(0,0,mapWidth,mapHeight,"url(#grass)") + rect(0,0,mapWidth,mapHeight,"url(#turf)");
   const pine = (x: number, y: number) =>
     '<use href="#tree' + Math.floor(random() * 5) + '" x="' + x + '" y="' + y + '"/>';
-  for (let y = 45; y < 1930; y += 50)
-    for (let x = 12; x < 3200; x += 60) {
-      const scatter = random() < 0.37 || x < 110 || x > 3070 || y < 130 || y > 1750;
-      if (!scatter || Math.abs(y - avenue) < 130 || Math.abs(x - 1590) + 2 * Math.abs(y - 1080) < 700) continue;
-      if (
-        Object.values(stations).some(
-          ([, sx, sy]) => Math.abs(x - sx) < 82 && y > Math.min(sy, avenue) - 25 && y < Math.max(sy, avenue) + 75,
-        )
-      )
-        continue;
-      a += pine(x + random() * 36, y + random() * 28);
+  // Cluster trees beyond the avenue and leave the station paths clear.
+  for (let n = 0; n < 360; n++) {
+    const x = random() * mapWidth, y = random() * mapHeight;
+    if (Math.abs(y - avenue) < 260 || Object.values(stations).some(
+      ([, sx, sy]) => Math.abs(x-sx)<300 && y>Math.min(sy,avenue)-300 && y<Math.max(sy,avenue)+400)) continue;
+    for (let i=0; i<6; i++) a += pine(x + random()*210, y + random()*140);
+  }
+  a += rect(250, avenue - 64, mapWidth - 500, 128, "url(#pave)", 52)
+    + diamond(11520, avenue, 620, 310, "url(#pave)");
+  for (let x=512; x<mapWidth; x+=512) {
+    if (Math.abs(x - 11520) > 950) {
+      for (const y of [avenue-85,avenue+95]) a += pine(x,y);
     }
-  for (const x of [997, 1070, 2200, 2280]) for (const y of [995, 1220]) a += pine(x, y);
-  a += rect(265, 1045, 2690, 116, "url(#pave)", 52) + diamond(1600, 1080, 620, 285, "url(#pave)");
+  }
+  for (const x of [11232,11808]) {
+    a += cube(x, avenue, 42,21,16,colors.S) + cube(x,avenue-16,26,13,74,colors.C)
+      + cube(x,avenue-90,35,17,14,colors.P);
+  }
   for (const [, x, y] of new Set(Object.values(stations))) {
     a += rect(x - 43, Math.min(y, avenue), 86, Math.abs(avenue - y), "url(#pave)");
     a += diamond(x, y, 124, 62, "url(#pave)");
   }
-  for (const [x, y] of [
-    [1280, 840],
-    [1915, 860],
-  ])
-    a += diamond(x, y, 275, 138, "url(#pave)");
+  // Keep the illustrated landmarks local to their station coordinates.
+  const at = (key: keyof typeof stations, x: number, y: number) =>
+    '<g transform="translate(' + (stations[key][1]-x) + ' ' + (stations[key][2]-y) + ')">';
+  a += at("clay",1580,395);
   // A stream, red terraced banks and a cart of wet clay.
   a += oval(1550, 265, 280, 113, "#da9a62") + oval(1550, 265, 242, 94, "#b76343") + oval(1550, 265, 207, 75, "#df8057");
   a += oval(1555, 270, 156, 56, "#5cb9b3") + oval(1550, 273, 130, 47, "#80d6c6");
@@ -173,6 +197,7 @@ export function scene() {
   for (const x of [1380, 1410, 1695, 1727])
     for (let i = 0; i < 5; i++) a += line(x, 300, x - 11 + i * 5, 270 + random() * 22, "#548547", 4);
   a += sign(1560, 169, "Redbank clay pit");
+  a += "</g>" + at("wood",440,500);
   // Forest clearings, stumps, cut logs and timber stacks.
   const logs = (x: number, y: number, n: number) => {
     let pile = "";
@@ -204,6 +229,7 @@ export function scene() {
     logs(469, 485, 3) +
     logs(270, 475, 2) +
     sign(440, 224, "Cedar grove");
+  a += "</g>" + at("ore",2680,510);
   // Ore tunnel with a braced portal and mine rails.
   for (let j = 0; j < 3; j++)
     for (let i = 0; i < 7; i++) {
@@ -217,6 +243,7 @@ export function scene() {
   for (let i = 0; i < 7; i++) a += line(2628 - i * 6, 386 + i * 13, 2700 - i * 6, 386 + i * 13, "#845636", 8);
   for (const x of [2640, 2690]) a += line(x, 380, x - 45, 477, "#788793", 6);
   a += cube(2770, 471, 44, 22, 31, colors.B) + cube(2770, 438, 25, 12, 17, colors.ore) + sign(2670, 157, "Iron hollow");
+  a += "</g>" + at("sand",2740,1510);
   // Dunes, tidal pools, foamy water and umbrellas of reed grass.
   a +=
     oval(2750, 1670, 450, 190, "#f6d797") +
@@ -237,6 +264,7 @@ export function scene() {
     for (let i = 0; i < 4; i++) a += cube(x, y - 13 * i, 76 - i * 16, 38 - i * 8, 14, colors.sand, "#e6bb76");
   }
   a += sign(2740, 1600, "Sunwash sand bank");
+  a += "</g>" + at("S",1240,1310);
   // Workshop strip and labeled storage.
   for (const [x, y, m] of [
     [1240, 1400, "M"],
@@ -270,7 +298,7 @@ export function scene() {
       for (let j = -1; j <= 1; j++)
         a += cube(x + (i - j) * 11, 1374 + (i + j) * 5.5, 10, 5, m === "M" ? 9 : 20, colors[m]);
   }
-  for (const key of ["S", "C", "M", "B", "depot"] as const) a += sign(stations[key][1], 1450, stations[key][0]);
+  for (const key of ["S", "C", "M", "B", "depot"] as const) a += sign(stations[key][1]-9940, 1450, stations[key][0]);
   a += cube(760, 1540, 89, 44, 80, colors.P) + cube(760, 1455, 100, 50, 12, colors.M);
   a +=
     rect(701, 1494, 45, 68, "#503928") +
@@ -299,10 +327,10 @@ export function scene() {
       i % 2 ? "#905425" : "#d18b4d",
       6,
     );
-  for (const k of ["woodBin", "P", "PBin", "TBin"] as const) a += sign(stations[k][1], 1610, stations[k][0]);
-  return a;
+  for (const k of ["woodBin", "P", "PBin", "TBin"] as const) a += sign(stations[k][1]-9940, 1610, stations[k][0]);
+  return a + "</g>";
 }
-// One carried unit follows its owner's transform, including on stairs.
+// Each carried unit follows its owner's transform, including on stairs.
 export const units = {
   S: "square block",
   C: "chiseled block",
@@ -438,14 +466,42 @@ function cargo(m: Item | null) {
     "</g>"
   );
 }
-export function worker(x: number, y: number, hat: string, shirt: string, name: string, item: Item | null) {
+// Tools pivot at the hand. The effect stays at the contact point.
+function equipment(action: Action, carried?: Item) {
+  const grip = line(12,-16,32,-40,"#743e22",5);
+  const blade = "#b8d5d9";
+  const head = (shape: string) => '<g class="tool">' + grip + shape + '</g>';
+  const sparks = (color: string) => '<g class="chips">' + oval(31,-5,3,3,color) +
+    oval(40,-9,2,2,color) + oval(47,-4,3,2,color) + '</g>';
+  switch (action) {
+    case "ore": return head('<path d="M22 -50Q43 -49 44 -26L34 -38Z" fill="#627888"/>') + sparks("#e5f5ff");
+    case "wood": return head(poly([[29,-42],[46,-41],[40,-27],[27,-37]],blade,"#465567")) + sparks("#ffca70");
+    case "clay": case "sand":
+      return head(poly([[24,-39],[31,-50],[41,-50],[39,-39],[32,-33]],blade,"#465567")) +
+        sparks(action === "sand" ? "#ffe89a" : "#c65c39");
+    case "P": case "T":
+      return '<g class="saw">' + rect(10,-20,12,10,"#954321",3) +
+        rect(21,-18,30,7,blade) + [21,27,33,39,45].map(x =>
+          poly([[x,-11],[x+5,-11],[x+2,-7]],blade)).join("") + '</g>' + sparks("#ffc963");
+    case "B": case "G": case "S":
+      return '<g class="heat">' + oval(29,-12,14,9,action==="G" ? "#89efff" : "#ff7928") +
+        oval(30,-15,7,8,"#fff4a8") + '</g>' + line(12,-18,30,-12,"#4d4743",4) + sparks("#ffda4a");
+    case "M": case "store": case "place": case "deck":
+      return '<g class="setting">' + cube(25,-4,14,7,11,colors[action === "M" ? "M" : carried ?? "S"]) + '</g>';
+    case "C": case "post":
+      return head(rect(21,-46,24,12,"#465567",3)) + sparks(action==="C"?"#ffe697":"#af6f42");
+    default: return "";
+  }
+}
+
+export function worker(hat: string, shirt: string, name: string, items: Item[], action?: Action | "walk") {
   const short = Array.from(name).slice(0, 12).join("");
   const width = Math.max(48, short.length * 9 + 12);
-  let a =
+  const a =
     oval(2, 0, 18, 6, "#35442c46") +
-    rect(-10, -13, 8, 14, "#303a43", 2) +
+    '<g class="leg">' + rect(-10, -13, 8, 14, "#303a43", 2) + '</g><g class="leg other">' +
     rect(2, -13, 8, 14, "#303a43", 2) +
-    rect(-13, -28, 26, 15, shirt, 4) +
+    '</g><g class="torso">' + rect(-13, -28, 26, 15, shirt, 4) +
     rect(-15, -21, 5, 10, "#edac76", 2) +
     rect(10, -21, 5, 10, "#edac76", 2) +
     rect(-8, -27, 4, 14, "#ffffffaa") +
@@ -457,9 +513,16 @@ export function worker(x: number, y: number, hat: string, shirt: string, name: s
     rect(-13, -53, 26, 14, hat, 6) +
     rect(-15, -43, 32, 5, hat, 2) +
     rect(-3, -55, 6, 13, "#ffffff4d", 2) +
+    (action && action !== "walk" ? equipment(action, items[0]) : "") + "</g>" +
     rect(-width / 2, 6, width, 20, "#183b31de", 9) +
     label(0, 21, short, "white", 14);
-  return '<g transform="translate(' + x + " " + y + ')">' + a + cargo(item) + "</g>";
+  const scale = items.length > 2 ? 0.6 : 0.85;
+  const stack = items.map((item, i) => {
+    const dx = (i - (items.length - 1)/2) * 34 * scale;
+    return '<g transform="translate(' + dx + ' ' + (-80 + 79*scale) + ') scale(' + scale + ')">' +
+      cargo(item) + '</g>';
+  }).join("");
+  return '<g class="builder ' + (action ?? "idle") + '">' + a + stack + '</g>';
 }
 export function buildings(sites: Building[]) {
   let a = "";
@@ -471,8 +534,8 @@ export function buildings(sites: Building[]) {
       diamond(x + 11, y + 10, r + 18, r / 2 + 10, "#38573636") +
       cube(x, y + 5, r + 10, r / 2 + 5, 6, ["#d8c6a9", "#c5ab8e", "#9e886e"]);
     if (z === 0) {
-      const apex = high ? y - 125 : y - 170;
-      const ridge = high ? r : r * 0.1;
+      const apex = y - b.levels * h;
+      const ridge = high ? r : 2 * w;
       const outline = [
         [x - r, y],
         [x, y + r / 2],
@@ -546,7 +609,7 @@ export function buildings(sites: Building[]) {
         a += line(u - 18, t, u + 18, t, "#ffd28c", 3);
       }
     }
-    a += sign(x, y + r / 2 + 48, (high ? "Skyscraper" : "Pyramid") + " · " + b.base + "×" + b.base);
+    a += sign(x, y + r / 2 + 110, (high ? "Skyscraper" : "Pyramid") + " · " + b.base + "×" + b.base);
   }
   return a;
 }

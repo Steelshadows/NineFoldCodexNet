@@ -1,17 +1,17 @@
-import { side, tick, type Building, type Cell } from "./model";
+import { side, speed, pixelsPerMetre, mapWidth, type Skills, type Building, type Cell } from "./model";
 
 export type Point = [number, number];
 export type Trail = Point[];
-export const avenue = 1100;
+export const avenue = 8608;
 type Station = [string, number, number];
-const mill: Station = ["Sawmill", 760, 1420];
-const smelter: Station = ["Smelter", 2080, 1310];
+const mill: Station = ["Sawmill", 10700, 8928];
+const smelter: Station = ["Smelter", 12020, 8818];
 export const stations = {
-  wood: ["Cedar grove", 440, 500], clay: ["Clay pit", 1580, 395], ore: ["Ore mine", 2680, 510],
-  sand: ["Sand bank", 2740, 1510], S: ["Kiln", 1240, 1310], C: ["Chisel bench", 1410, 1310],
-  M: ["Drying racks", 1850, 1310], B: smelter, G: smelter, depot: ["Block depot", 1630, 1310],
-  P: mill, T: mill, woodBin: ["Wood depot", 550, 1420], PBin: ["Plank depot", 920, 1420],
-  TBin: ["Stick depot", 1070, 1420], pyramid: ["Pyramid", 1280, 974], tower: ["Skyscraper", 1915, 947],
+  wood: ["Cedar grove", 960, 1744], clay: ["Clay pit", 11520, 1840], ore: ["Ore mine", 20736, 2096],
+  sand: ["Sand bank", 20992, 11632], S: ["Kiln", 11180, 8818], C: ["Chisel bench", 11350, 8818],
+  M: ["Drying racks", 11790, 8818], B: smelter, G: smelter, depot: ["Block depot", 11570, 8818],
+  P: mill, T: mill, woodBin: ["Wood depot", 10490, 8928], PBin: ["Plank depot", 10860, 8928],
+  TBin: ["Stick depot", 11010, 8928], pyramid: ["Pyramid", 6272, 8336], tower: ["Skyscraper", 13376, 8320],
 } satisfies Record<string, Station>;
 export type Stop = keyof typeof stations;
 
@@ -47,25 +47,30 @@ export function road(x: number, y: number): Trail {
     x = nearest[1];
     y = clamp(y, Math.min(avenue, nearest[2]), Math.max(avenue, nearest[2]));
   } else {
-    x = clamp(x, 300, 2900);
-    y = clamp(y, 1050, 1150);
+    x = clamp(x, 320, mapWidth - 320);
+    y = clamp(y, avenue - 50, avenue + 50);
   }
   return [[x, avenue], [x, y]];
 }
 
 const distance = ([x, y]: Point, [u, v]: Point) => Math.hypot(u - x, 2 * (v - y));
-export function journey(from: Trail, to: Trail) {
+export function journey(from: Trail, to: Trail, skills: Skills = {}) {
   let shared = 0;
   while (from[shared] && to[shared] && !distance(from[shared], to[shared])) shared++;
   // Two stops on the same road can be reached directly. A builder halfway
   // to a mine shouldn't walk back to the avenue when continuing up the road.
+  if (shared === 5 && from.length === 6 && to.length === 6) {
+    const length = distance(from[5], to[5]);
+    return { points: [from[5], to[5]], lengths: [length], length, shared, direct: false,
+      duration: Math.ceil(1000 * length / (pixelsPerMetre * speed(skills))) };
+  }
   const direct = shared === 1 && from.length === 2 && to.length >= 2 &&
     (from[1][1] - avenue) * (to[1][1] - avenue) > 0;
   const points = direct ? [from[1], ...to.slice(1)]
     : [...from.slice(shared).reverse(), ...to.slice(Math.max(0, shared - 1))];
   const lengths = points.slice(1).map((p, i) => distance(p, points[i]));
   const length = lengths.reduce((n, d) => n + d, 0);
-  return { points, lengths, length, shared, direct, duration: Math.ceil(length / 360) * tick };
+  return { points, lengths, length, shared, direct, duration: Math.ceil(1000 * length / (pixelsPerMetre * speed(skills))) };
 }
 
 export function along(from: Trail, to: Trail, fraction: number) {

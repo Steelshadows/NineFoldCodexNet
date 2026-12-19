@@ -32,7 +32,7 @@ Grant **Spoon Planner** under **Administration → Manage app access**. Open it 
 
 Grant **Monument Square** under **Administration → Manage app access**. Open it from the **App store** or a Home shortcut and choose **Enter square**. All granted members build in the same world. Tap a road to walk, or choose a site, automation mode and material and tap **Start job**. A new square has empty foundations and depots. **Make & place → Auto** works from scratch.
 
-Open **Skills** to see how quickly you do each task. For a quick first level, choose **Pyramid → Single step → Gather clay** and let your builder finish five gathers. Use **Session → End session & post score** to return your load and publish your points. [Game rules and implementation notes](docs/monument-square.md)
+Open **Skills** to track work and walking. Empty trips increase walking speed. Loaded trips build strength and unlock up to five carry slots. Each map tile covers one square metre. For a quick first level, choose **Pyramid → Single step → Gather clay** and let your builder finish five gathers. Use **Session → End session & post score** to return your load and publish your points. [Game rules and implementation notes](docs/monument-square.md)
 
 ## Use Shared apps
 

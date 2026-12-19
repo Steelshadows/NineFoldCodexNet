@@ -1,14 +1,32 @@
 # Monument Square
 
-**NineFold app · First playable version and design notes**
+**NineFold app · Expanded world and design notes**
 
 A friend calls out “Last corner!” from the pyramid. You set your job to **Fill storage → Chiseled block** and watch your builder walk to the clay pit. While you chat, your builder carries the clay to the kiln, then takes the hardened block to the chisel bench. Your friend takes it from shared storage and sets it in the last corner. Everyone sees the new tier open. When you leave, your recap credits you for making the block and your friend for placing it.
 
 ## Play the NineFold version
 
-After an administrator grants **Monument Square**, open it in the App store or at `/modules/monument-square`. Choose **Enter square**. Everyone starts with the same empty sites and depots in a new world. Existing worlds resume where the group left off. Choose **Pyramid → Make & place → Auto** to make the first chiseled corner. A new builder starts with a 25-second walk to the clay pit. Open **Skills** to see all 13 skills, current times and the number of steps to the next level. [Setup and test commands](../README.md#run-locally)
+After an administrator grants **Monument Square**, open it in the App store or at `/modules/monument-square`. Choose **Enter square**. Everyone starts with the same empty sites and depots in a new world. Existing worlds resume where the group left off. Choose **Pyramid → Make & place → Auto** to make the first chiseled corner. A new builder starts with a roughly 100-second walk to the clay pit. Open **Skills** to see all 15 skills, current times and the steps or metres to the next level. [Setup and test commands](../README.md#run-locally)
 
-### What the first version implements
+### Walking, carrying and scale
+
+Each tile is 1 m². Its isometric diamond is 64 units wide and 32 high. One edge is a step of 32 across and 16 up or down. Double the vertical offset before measuring ground distance, then divide by 32√2 to get metres. This scale applies to both building grids and the terrain. The builder’s feet and shadow fit in one diamond. The map now spans 22,400 × 12,800 drawing units. Use **World map** to find the distant harvesting sites or **Follow** to see a builder at work.
+
+| Level | Metres in that skill | Speed | Strength |
+| --- | ---: | ---: | ---: |
+| 1 | 0 | 3 m/s | 1 item |
+| 2 | 500 | 3.5 m/s | 2 items |
+| 3 | 1,500 | 4 m/s | 3 items |
+| 4 | 3,500 | 4.5 m/s | 4 items |
+| 5 | 7,000 | 5 m/s | 5 items |
+
+Empty trips train speed. Loaded trips train strength once per metre regardless of load size. Speed applies to both kinds of trip. The server credits distance on arrival or interruption, excluding time paused. Movement gives no score. The next journey uses the new speed and the next order cycle uses the new capacity.
+
+Walking, digging, mining, chopping, sawing, heating, chiseling, stacking and installation have distinct motion cues. Peers see the same work state. Pausing stops animation. Reduced motion keeps the tools visible without movement.
+
+The existing world keeps its stock, construction, skills and scores. On first access after the expansion an active old-map route ends at the plaza and returns its cargo. No new D1 migration is needed. The standalone design study retains the original scale and one-item limit.
+
+### Implementation
 
 - **Movement and work.** Tap a road or focus the map and use arrow keys or WASD. Off-road destinations snap to the nearest connected road. A job takes control of the avatar until stopped. Use the site buttons to inspect the active layer and the online count to see other builders. The first release uses the order panel for coordination. Tapping a building for suggested orders and a full contributor directory remain design ideas.
 - **Multiplayer.** The Worker processes each account's due work when it receives a request. The browser asks for updates every 2.5 seconds while visible, at action deadlines and every 10 seconds while hidden if the browser allows. The client animates between updates. This version targets a small playtest group. Measure poll traffic and D1 costs before expanding access.
@@ -45,7 +63,7 @@ Drag to pan, use + and − to zoom, or use the location picker to inspect a stat
 
 ## One square for everyone
 
-Everyone with the **Monument Square** app grant enters the same persistent isometric world. Both monuments are visible from the central meeting place. The pyramid rises on the west side, the skyscraper on the east. A central avenue connects the two sites with the workshops and the outlying resource areas. The 3,200 × 1,900 map uses projected drawing coordinates. Each monument has its own construction grid.
+Everyone with the **Monument Square** app grant enters the same persistent isometric world. Use the location picker to frame either monument. The pyramid rises on the west side, the skyscraper on the east. A central avenue connects the two sites with the workshops and the outlying resource areas. The 22,400 × 12,800 map uses projected drawing coordinates. Each monument has its own construction grid.
 
 ![Regional overview with the two building sites, separated gathering areas and southern workshop row.](monument-square-world.png)
 
@@ -63,16 +81,15 @@ The southern workshops include separate wood, plank and stick depots alongside t
 - **Coordinate.** Tap a monument to see its current layer, remaining materials, stock and who is working on each step. A request such as “2 glass needed · 0 in storage” offers **Make glass**. The player chooses whether to change jobs. Announce a finished layer once in Global.
 - **Linger.** Join without choosing a job, pause to watch a placement, or stay after construction finishes. There is no penalty for social time. Completed monuments remain landmarks with a contributor register. The first design has no automatic world reset.
 
-### One piece above each avatar
+### Loads above each avatar
 
 ![A builder carrying one plank above their helmet with the chat bubble above the plank.](monument-square-carry.png)
 
-Each avatar has **one carry slot**. Everyone sees the actual item above the builder’s head as they walk, climb scaffolding or pause. A chat bubble appears above the item. On a phone the job strip also names the load, such as **Carrying 1 plank**.
+Each builder starts with one slot and can unlock five. The overhead display shows every piece, including partially processed loads. Bubbles appear above the load.
 
-- Gathering for a chain or collecting from a depot fills an empty slot. The builder cannot collect a second piece until the slot is free.
-- Processing replaces the input in that same slot. A log becomes a plank, then a stick. One brick section counts as a single piece.
-- Placement, scaffold installation or delivery clears the slot. The builder takes separate trips for the stick and plank. A station-only job sends its output directly into the linked bin.
-- Stopping or ending a session returns the held item to shared stock once. On reconnect, restore the item and route together. Taking, carrying and returning an item earn no points.
+- Automated chains gather a batch of compatible pieces, process each unit individually at each station, then place or deposit them one by one. Each unit has its own iteration and score.
+- A depot pickup takes at most the available stock, capacity and compatible cells on this layer. Storage orders also respect free bin space when planned.
+- On a lost placement race, stop or session close, all unused items return to their respective bins once. Scaffolding always needs a stick followed by a plank on separate trips. Single-step orders still work directly with the station bin.
 
 ## One unit fills one cell
 
@@ -109,7 +126,7 @@ G M M M G
 B G M G B
 ```
 
-Only a complete layer unlocks the one above. Automatic placement picks a compatible unfilled cell in row and column order. Show its coordinates, material and access status. The study draws completed layers as exterior surfaces and keeps a cell map only for the current layer. Even the widest pyramid tier needs only 22,500 occupancy bytes. The drawing scales differ between the sites so both fit on a phone.
+Only a complete layer unlocks the one above. Automatic placement picks a compatible unfilled cell in row and column order. Show its coordinates, material and access status. The study draws completed layers as exterior surfaces and keeps a cell map only for the current layer. Even the widest pyramid tier needs only 22,500 occupancy bytes. The camera zooms out farther for the pyramid.
 
 ### Sawmill and depots
 
@@ -150,7 +167,7 @@ Each builder keeps a separate skill for each kind of work. Every successful work
 
 The server records practice immediately. The next step uses the new duration. A paused or interrupted step never earns partial credit. Each skill keeps its level and practice count across sessions and devices. The work panel shows the current skill and its next milestone. The skill list shows all levels and times.
 
-Travel, pickups, deliveries, waiting and failed attempts earn no practice. Walking speed, the single carry slot, material costs and points per completed step stay the same. The session score still posts when play ends. The timing examples below assume level 1.
+Travel trains movement skills. Pickups, deliveries, waiting and failed attempts earn no practice. Material costs and points per completed step stay the same. The session score still posts when play ends. The timing examples below assume level 1.
 
 ## Idle work
 
@@ -161,13 +178,13 @@ One account runs **one job at a time** across both monuments and all devices. On
 | Single step | Walk to one station and stay there. Gather into its bin, or convert one stocked input into one stocked output per work tick. | Mine ore only. Harden clay only. Chisel stored square blocks only. |
 | Make & place | Choose a legal target and run the entire route from gathering through placement. Carry intermediate items directly to the next step. | Select Auto for the next legal cell, or limit work to a material such as glass. Only chisel for C. |
 | Fill storage | Run the chosen recipe from its raw source and deposit the finished unit in the final station’s output bin. | Make square blocks, chiseled blocks, beams, small bricks or glass. |
-| Build from storage | Walk to the depot, collect one compatible unit, walk to the monument and place it. Return to the depot for each new unit. | Use any compatible stock, or fit only glass. |
+| Build from storage | Walk to the depot, collect a compatible load, walk to the monument and place each unit. Return to the depot for each new load. | Use any compatible stock, or fit only glass. |
 
 ### Walking and work ticks
 
 A job follows **walk → work → carry → walk → work**. Each action has a physical destination. Dig clay at the pit, harden at the kiln, chisel at the bench, dry at the racks, collect ore at the mine or sand at the bank, and smelt at the smelter. Follow the scaffold to the chosen cell before placing. Station bins and the depot share one inventory. A production job can deposit into its local bin. A builder using stock collects the piece at the depot.
 
-**Proposed pace.** Each tick lasts five seconds. Each work step takes five seconds at level 1. Skills shorten work steps in half-second increments. Travel uses the original five-second ticks. A walk takes the route length divided by walking speed, rounded up to whole ticks. A builder already in position spends zero ticks on travel. The study moves up to 360 map units per tick, with vertical displacement doubled to account for isometric projection. Screen size and zoom never change travel time. The server would own the route, starting tick, destination and arrival tick. Clients animate between them. Reduced motion can update the position at tick boundaries.
+**Pace.** Work starts at five seconds per unit and drops in half-second steps. The server times walks by route length and current speed. Zoom and screen size have no effect.
 
 **First chiseled block in the study.** The pyramid opens at tier 33 with access up to tier 32. The builder visits the stick depot, fits the support, fetches a plank and lays the deck. It then gathers clay, hardens it, chisels it and places the block. The test route takes 40 travel ticks and six work ticks, or **3 minutes 50 seconds**. The next block on this tier reuses the staircase. A specialist repeating **Harden clay** stays at the kiln and can finish a block every five seconds while inputs and space last.
 
@@ -223,7 +240,7 @@ For an implementation review, start with the existing TypeScript Worker and D1 c
 6. Check a narrow phone, an open keyboard, enlarged text, reduced motion and a desktop. Keep chat, work controls and the session receipt reachable.
 7. Empty all three timber depots. Assign a builder. Verify it makes a stick and a separate plank from two wood, in order, and uses the completed section for the next placement. Stop after fitting a stick and verify the next builder continues with a plank.
 8. Check native fullscreen and the viewport fallback. Pan from grove to shoreline, zoom, switch between chat and work, then follow the avatar. Verify that neither the timer nor position resets.
-9. Follow a loaded builder up the scaffold. Verify one item over the helmet and a chat bubble above it. Pause, resume, install the piece and confirm the slot empties. Stop mid-trip and verify one item returns to stock.
+9. Follow a loaded builder up the scaffold. Verify the full load over the helmet and a chat bubble above it. Pause, resume, install the piece and confirm the slot empties. Stop mid-trip and verify every remaining item returns to stock.
 10. Complete five clay gathers. Check that the sixth takes 4.5 seconds, ore stays at five seconds and walking speed is unchanged. End the session and verify the skill survives rejoining.
 11. Reproduce the receipt above. Close in two tabs, retry after a lost response and simulate a phone going offline. Verify one score posting and no extra ticks.
 

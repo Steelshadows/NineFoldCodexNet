@@ -1,6 +1,6 @@
 import {
   type Action, type Cell, type Item, type Order, type Piece, type Site, type Skills, type World,
-  capacity, progress, recipes, names, skillFor, targetFor, tick,
+  capacity, loadLimit, progress, recipes, names, skillFor, targetFor, tick,
 } from "./model";
 import { destination, journey, type Stop, type Trail } from "./routes";
 
@@ -13,6 +13,8 @@ export interface Step {
 export interface Plan {
   steps: Step[];
   index: number;
+  size?: number;
+  unit?: number;
   target?: Cell;
   support?: "T" | "P";
   wait?: string;
@@ -25,7 +27,7 @@ export interface Phase {
 
 const bins = { wood: "woodBin", T: "TBin", P: "PBin" } as const;
 
-export function planOrder(world: World, order: Order): Plan {
+export function planOrder(world: World, order: Order, skills: Skills = {}): Plan {
   const { site, mode, material } = order;
   const { stock } = world;
   const b = world.sites[site];
@@ -45,8 +47,7 @@ export function planOrder(world: World, order: Order): Plan {
     plan.target = target;
 
     if (b.access < b.z) {
-      // Only one item fits above the helmet. Resolve access before picking
-      // up a block, with separate trips for the upright and the deck.
+      // Scaffold parts must be installed in order, one trip per part.
       plan.support = b.post ? "P" : "T";
       if (stock[plan.support]) collect(plan.support);
       else {
@@ -60,6 +61,16 @@ export function planOrder(world: World, order: Order): Plan {
       }
       steps.push({ action: b.post ? "deck" : "post", stop: b.key });
     } else {
+      // Count compatible cells without reserving any of them.
+      const surface = { ...b, cursor: { ...b.cursor } };
+      plan.size = 0;
+      while (plan.size < loadLimit(skills)) {
+        const cell = targetFor(surface, target.m);
+        if (!cell) break;
+        surface.cursor[target.m] = cell.k + 1;
+        plan.size++;
+      }
+      if (mode === "build") plan.size = Math.min(plan.size, stock[target.m]);
       if (mode === "build") steps.push({ action: "pickup", stop: "depot", pickup: target.m });
       else recipes[target.m].forEach(add);
       steps.push({ action: "place", stop: b.key });
@@ -77,6 +88,8 @@ export function planOrder(world: World, order: Order): Plan {
     if (input && !stock[input]) return wait("Need " + names[input].toLowerCase());
     steps.push({ action: material, stop: material, input });
   } else {
+    plan.size = Math.min(loadLimit(skills), capacity - stock[material],
+      needed === undefined ? Infinity : needed + extras - stock[material]);
     recipes[material].forEach(add);
     if (site === 2) steps.push({ action: "store", stop: bins[material as keyof typeof bins] });
   }
@@ -87,7 +100,7 @@ export function nextPhase(world: World, site: Site, plan: Plan, trail: Trail, sk
   if (plan.wait) return { start, duration: tick };
   const { action, stop } = plan.steps[plan.index];
   const to = destination(stop, world.sites[site], action === "place" ? plan.target : undefined);
-  const { duration } = journey(trail, to);
+  const { duration } = journey(trail, to, skills);
   if (duration) return { start, duration, to };
   const skill = skillFor(action);
   return { start, duration: skill ? progress(skills, skill).duration : action === "store" ? tick : 0 };

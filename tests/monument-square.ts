@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, close, command, join, newPlayer, type Changes } from "../src/monument-square/game";
-import { capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
-import { along, destination, journey, road } from "../src/monument-square/routes";
+import { pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
+import { avenue, along, destination, journey, road } from "../src/monument-square/routes";
 
 // Use the simulation's own deadlines. A full chain can take several minutes
 // in the browser, but the server's behavior is deterministic for a given time.
@@ -41,7 +41,7 @@ test("practice is per skill and saturates at twice the initial speed", () => {
 test("late and duplicate syncs preserve deadlines, skill gains and a single posted score", () => {
   const { world, player, changes, start, step, time } = builder();
   start(0, "step", "clay");
-  assert.equal(player.play!.phase!.duration, 5 * tick);
+  assert.equal(player.play!.phase!.duration, journey(player.play!.trail, destination("clay")).duration);
   step();
   assert.equal(changes.events.length, 0);
   const now = time() + 5 * tick;
@@ -56,14 +56,15 @@ test("late and duplicate syncs preserve deadlines, skill gains and a single post
   assert.equal(player.total, 5);
   assert.equal(player.receipt!.runs, 5);
   join(player, now);
-  assert.deepEqual(player.skills, { clay: 5 });
+  assert.equal(player.skills.clay, 5);
+  assert.ok(player.skills.speed! > 0);
   assert.equal(player.play!.summary.score, 0);
   assert.deepEqual(builder(world).player.skills, {});
 });
 
 test("a job owns movement, an interrupted walk reverses safely and a load returns once", () => {
   const { world, player, changes, start, act, step, time } = builder();
-  const from = road(1580, 1120);
+  const from = road(11520, avenue + 16);
   const to = destination("clay");
   const halfway = along(from, to, 0.5).trail;
   assert.equal(journey(halfway, from).length, journey(from, to).length / 2);
@@ -160,7 +161,7 @@ test("a second arrival at the same cell returns its unit without placement credi
   assert.equal(world.sites[0].built, 1);
   assert.equal(world.stock.C, 1);
   assert.equal(a.player.play!.summary.placed, 1);
-  assert.deepEqual(b.player.skills, {});
+  assert.equal(b.player.skills.place, undefined);
   assert.equal(b.player.play!.carry, null);
 });
 
@@ -266,9 +267,9 @@ test("reject malformed orders, fake materials and non-finite destinations", () =
 
 test("continuing along a resource road never backtracks to the plaza", () => {
   const pit = destination("clay");
-  const way = road(1580, 900);
+  const way = road(11520, 6000);
   const mid = along(way, pit, 0.5).trail;
-  assert.equal(journey(way, pit).length, 2 * (900 - 395));
+  assert.equal(journey(way, pit).length, 2 * (6000 - 1840));
   assert.equal(journey(way, mid).length + journey(mid, pit).length, journey(way, pit).length);
   assert.deepEqual(mid[0], way[0]);
 });
@@ -284,4 +285,91 @@ test("interrupted chains leave distinct iterations in the job history", () => {
   assert.deepEqual(changes.events.map(e => e.finished), [false, false, false, false, true]);
   assert.deepEqual(changes.events.map(e => e.seq), [1, 2, 3, 4, 5]);
   assert.equal(player.play!.summary.runs, 1);
+});
+
+test("every tile edge measures one metre, independent of site", () => {
+  for (const b of newWorld().sites) {
+    assert.equal(Math.hypot(b.w, b.w), pixelsPerMetre);
+  }
+  for (const [level, metres] of [0, 500, 1500, 3500, 7000].entries()) {
+    assert.equal(loadLimit({ strength: metres }), level + 1);
+    assert.equal(speed({ speed: metres }), 3 + level / 2);
+  }
+  assert.equal(loadLimit({ strength: 99999 }), 5);
+});
+
+test("empty distances train speed and loaded distances train strength, including partial trips", () => {
+  const { player, world, start, step, time, changes } = builder();
+  start(0, "chain", "C");
+  const walk = player.play!.phase!;
+  const distance = journey(player.play!.trail, walk.to!).length / pixelsPerMetre;
+  assert.ok(journey(player.play!.trail, walk.to!, { speed: 500 }).duration < walk.duration);
+  step();
+  assert.equal(player.skills.speed, distance);
+  assert.equal(player.skills.strength, undefined);
+  step();
+  const next = player.play!.phase!;
+  const loaded = journey(player.play!.trail, next.to!).length / pixelsPerMetre;
+  command(world, player, { action: "pause" }, time() + next.duration / 2);
+  advance(world, player, time() + next.duration, changes);
+  close(world, player, time() + next.duration);
+  assert.ok(Math.abs(player.skills.strength! - loaded / 2) < 1e-8);
+  assert.equal(player.skills.speed, distance);
+  assert.equal(player.total, 1);
+  assert.equal(world.stock.clay, 1);
+});
+
+test("five pieces share a journey and retain independent work, placement and history", () => {
+  const { player, world, start, until, changes } = builder();
+  player.skills.strength = 7000;
+  start(0, "chain", "C");
+  until(() => player.play!.summary.placed === 5);
+  assert.equal(world.sites[0].built, 5);
+  assert.equal(player.play!.summary.score, 20);
+  assert.equal(player.play!.summary.runs, 5);
+  for (let i = 1; i <= 5; i++) {
+    assert.deepEqual(changes.events.filter(e => e.iteration === i).map(e => e.action), ["clay", "S", "C", "place"]);
+  }
+  assert.equal(player.play!.carry, null);
+});
+
+test("stopping midway through a batch returns converted and raw items exactly once", () => {
+  const { player, world, start, until, act } = builder();
+  player.skills.strength = 7000;
+  start(0, "stock", "C");
+  until(() => player.skills.S === 2);
+  act("stop");
+  act("stop");
+  assert.equal(world.stock.clay, 3);
+  assert.equal(world.stock.S, 2);
+  assert.equal(player.play!.summary.score, 7);
+});
+
+test("a lost placement race returns the whole unused load", () => {
+  const world = newWorld();
+  world.stock.B = 8;
+  const a = builder(world), b = builder(world);
+  for (const worker of [a, b]) {
+    worker.player.skills.strength = 7000;
+    worker.start(1,"build","B");
+    worker.step();
+  }
+  assert.equal(world.stock.B, 0);
+  a.until(() => world.sites[1].built === 1);
+  b.until(() => b.player.play!.carry === null);
+  assert.equal(world.stock.B, 3);
+  a.act("stop");
+  assert.equal(world.stock.B, 7);
+  assert.equal(b.player.play!.summary.score, 0);
+});
+
+test("timber storage fills only the missing slots", () => {
+  const { world, player, start, until } = builder();
+  world.stock.T = capacity - 3;
+  player.skills.strength = 7000;
+  start(2,"stock","T");
+  until(() => world.stock.T === capacity);
+  assert.equal(player.play!.summary.runs, 3);
+  assert.equal(player.play!.summary.score, 9);
+  assert.equal(player.play!.carry, null);
 });
