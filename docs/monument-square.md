@@ -123,11 +123,11 @@ The kiln produces a hardened brick called a **square block**. Chiseling consumes
 | Monument | Base | Layers | Required pieces | Total cells |
 | --- | ---: | ---: | --- | ---: |
 | Pyramid | 150 × 150 | 75 | 551,300 square and 22,500 chiseled | 573,800 |
-| Skyscraper | 35 × 35 | 12 | 2,940 beams, 7,056 small-brick units and 4,704 panes | 14,700 |
+| Skyscraper | 35 × 35 | 48 | 11,760 beams, 28,224 small-brick units and 18,816 panes | 58,800 |
 
 **Pyramid.** Inset each tier one tile on all four sides. The widths run from 150 to 148, 146 and so on down to 2. A tier of width n has 4n − 4 chiseled edge pieces and (n − 2)² square interior pieces. Orient each carved face outward. The even base gives a 2 × 2 summit of four chiseled blocks.
 
-**Skyscraper.** Keep the proposed twelve floors. Repeat this five-tile pattern seven times in each direction per floor. The 49 sections together require 245 beams, 588 small-brick units and 392 panes on each floor. Complete all beams first, then allow bricks and glass in either order.
+**Skyscraper.** The tower has 48 floors. Existing 12-floor worlds keep all progress and gain 36 additional floors on load. A finished 12th floor opens floor 13, which needs a new scaffold section. Repeat this five-tile pattern seven times in each direction per floor. The 49 sections together require 245 beams, 588 small-brick units and 392 panes on each floor. Complete all beams first, then allow bricks and glass in either order.
 
 ```text
 B G M G B     B = beam
@@ -159,7 +159,7 @@ The ground layer is accessible from the road. Each higher layer needs a continuo
 4. If either depot is empty, the same builder automatically makes the missing piece. Use existing intermediate stock first, then gather wood and visit the mill if necessary. The builder carries the piece straight to the landing. A paused or stopped job leaves installed supports intact.
 5. Resume the selected construction order. Bring the finished material up the staircase, then cross the completed supporting layer along a row and a column to the target. An installed block has a walkable top. Every empty cell has solid ground or a fully completed floor below. This rule keeps even the last interior cell accessible. Charge travel for the climb, crossing and return trip. Install only after arrival.
 
-One shared section per rise means **74 sections for the pyramid and 11 for the tower** from bare ground. That costs 85 sticks and 85 additional planks, or 170 wood. Scaffolding occupies its own external space and contributes zero monument cells.
+One shared section per rise means **74 sections for the pyramid and 47 for the tower** from bare ground. That costs 121 sticks and 121 additional planks, or 242 wood. Scaffolding occupies its own external space and contributes zero monument cells.
 
 In the shared implementation, identify each section by monument and destination layer. Commit an installation only if the previous state still matches (missing → support → complete). If two builders race, the second keeps or returns the unused material and recalculates the route. Recheck access after reconnecting and before placement. Never consume a second piece for an already installed part.
 

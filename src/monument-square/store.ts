@@ -1,7 +1,7 @@
 import { avenue, road } from "./routes";
 import type { Session } from "../auth";
 import { advance, close, command, join, lease, newPlayer, type Changes, type Motion, type Player } from "./game";
-import { type Action, key, modes, newWorld, siteNames, type World } from "./model";
+import { type Action, extendTower, key, modes, newWorld, siteNames, type World } from "./model";
 
 interface Row { revision: number; world: string | null; player: string | null; seen: number | null }
 interface BuilderRow { tag: string; name: string | null; score: number; state: string }
@@ -155,6 +155,7 @@ function restore(row: Row, now: number) {
   world.sites.forEach((site, i) => {
     const { x, y, w, h } = layout.sites[i];
     Object.assign(site, { x, y, w, h });
+    extendTower(site);
   });
   const player: Player = row.player ? JSON.parse(row.player) : newPlayer();
   // A pre-expansion route uses obsolete coordinates. Return its cargo once.

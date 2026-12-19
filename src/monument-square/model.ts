@@ -84,6 +84,26 @@ export interface Building {
 }
 export interface World { outer: Record<Resource, number>; sites: Building[]; stock: Record<Item, number> }
 
+export const tower = { x: 13376, y: 7664, w: halfTile, h: 120, base: 35, levels: 48 };
+const floorMaterials = { B: 245, M: 588, G: 392 };
+
+// Extend a saved tower once, preserving partial floors and all installed access.
+export function extendTower(site: Building) {
+  if (site.key !== "tower" || site.levels >= tower.levels) return;
+  const added = tower.levels - site.levels;
+  if (site.z === site.levels) {
+    // The former roof is now the foundation for the next floor.
+    site.cursor = {};
+    site.left = site.base ** 2;
+    site.beams = floorMaterials.B;
+  }
+  for (const m of ["B", "M", "G"] as const) {
+    site.remaining[m] = (site.remaining[m] ?? 0) + added * floorMaterials[m];
+  }
+  site.levels = tower.levels;
+  site.total = site.base ** 2 * site.levels;
+}
+
 export function newWorld(): World {
   const initial = { z: 0, built: 0, access: 0, post: false };
   return {
@@ -92,8 +112,10 @@ export function newWorld(): World {
     sites: [
       { ...initial, key: "pyramid", x: 6272, y: 5840, w: halfTile, h: 40, base: 150, levels: 75,
         total: 573800, left: 22500, beams: 0, remaining: { S: 551300, C: 22500 }, cursor: {} },
-      { ...initial, key: "tower", x: 13376, y: 7664, w: halfTile, h: 120, base: 35, levels: 12,
-        total: 14700, left: 1225, beams: 245, remaining: { B: 2940, M: 7056, G: 4704 }, cursor: {} },
+      { ...initial, key: "tower", ...tower, total: tower.base ** 2 * tower.levels,
+        left: tower.base ** 2, beams: floorMaterials.B, cursor: {},
+        remaining: { B: floorMaterials.B * tower.levels, M: floorMaterials.M * tower.levels,
+          G: floorMaterials.G * tower.levels } },
     ],
   };
 }
@@ -136,7 +158,7 @@ export function fill(b: Building, t: Cell) {
   if (!b.left && ++b.z < b.levels) {
     b.cursor = {};
     b.left = side(b) ** 2;
-    b.beams = b.key === "tower" ? 245 : 0;
+    b.beams = b.key === "tower" ? floorMaterials.B : 0;
   }
   return true;
 }

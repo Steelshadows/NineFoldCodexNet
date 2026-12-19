@@ -1,6 +1,6 @@
 import { buildings, keiTruck, warehouses, overview, scene, worker } from "./art";
 import { load, type Motion } from "./game";
-import { mapWidth, mapHeight, tick, type Action, type World } from "./model";
+import { mapWidth, mapHeight, tower, tick, type Action, type World } from "./model";
 import { along, avenue, heading, loadingBay, outerStops, clamp, stations, type Point, type Stop } from "./routes";
 import type { Message, Peer, Snapshot } from "./store";
 
@@ -8,6 +8,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const map = document.querySelector<SVGSVGElement>("#map")!;
 // Workers' HTMLRewriter and the DOM define incompatible Element.remove types.
 const picker = $("jump") as unknown as HTMLSelectElement;
+const controls = map.parentElement!.querySelector<HTMLElement>(".camera")!;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let cx = 11520, cy = 8650, viewWidth = 1240, tracking = false;
 let driving = false;
@@ -18,7 +19,12 @@ function camera() {
   const ratio = map.clientHeight / map.clientWidth;
   // Reserve space for the cab, nameplate and the two rows of map controls.
   const minimum = tracking && driving ? 205 * map.clientWidth / Math.max(100, map.clientHeight - 112) : 0;
-  const w = picker.value === "all" ? Math.max(mapWidth, mapHeight / ratio) :
+  const frameTower = picker.value === "tower";
+  const paddingTop = frameTower ? $("expand").offsetTop + $("expand").offsetHeight + 8 : 0;
+  const paddingBottom = frameTower && controls.offsetHeight ? map.clientHeight - controls.offsetTop + 8 : 0;
+  const towerHeight = tower.levels * tower.h + tower.base * tower.w;
+  const w = frameTower ? Math.max(2800, (towerHeight + 240) * map.clientWidth / Math.max(80, map.clientHeight - paddingTop - paddingBottom)) :
+    picker.value === "all" ? Math.max(mapWidth, mapHeight / ratio) :
     Math.min(Math.max(viewWidth, minimum), mapHeight / ratio);
   const h = w * ratio;
   if (tracking) {
@@ -26,7 +32,7 @@ function camera() {
     cy = position[1] - (driving ? 12 : 30);
   }
   const left = w >= mapWidth ? (mapWidth - w) / 2 : clamp(cx - w / 2, 0, mapWidth - w);
-  const top = h >= mapHeight ? (mapHeight - h) / 2 : clamp(cy - h / 2, 0, mapHeight - h);
+  const top = frameTower ? cy - h / 2 + (paddingBottom - paddingTop) * w / (2 * map.clientWidth) : h >= mapHeight ? (mapHeight - h) / 2 : clamp(cy - h / 2, 0, mapHeight - h);
   const far = w > 4200;
   $("land").style.display = far ? "none" : "";
   $("overview").style.display = far ? "" : "none";
@@ -75,8 +81,8 @@ export function setupMap(walk: (x: number, y: number) => void) {
     else if (k === "pyramid" || k === "tower") {
       const pyramid = k === "pyramid";
       cx = stations[k][1];
-      cy = pyramid ? 5620 : 6960;
-      viewWidth = Math.max(pyramid ? 11200 : 2800, (pyramid ? 9700 : 4100) * map.clientWidth/map.clientHeight);
+      cy = pyramid ? 5620 : tower.y - tower.levels * tower.h / 2;
+      viewWidth = pyramid ? Math.max(11200, 9700 * map.clientWidth/map.clientHeight) : 2800;
     }
     else if (k === "hubBin" || Object.values(outerStops).some(stop => stop === k)) {
       const [x,y] = loadingBay(k as Stop);

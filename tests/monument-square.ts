@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, close, command, join, newPlayer, type Changes } from "../src/monument-square/game";
-import { resources, pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
+import { extendTower, resources, pixelsPerMetre, loadLimit, speed, capacity, fill, newWorld, parseOrder, progress, side, targetFor, tick, type Order } from "../src/monument-square/model";
 import { avenue, along, destination, journey, road, heading, outerStops } from "../src/monument-square/routes";
 
 // Use the simulation's own deadlines. A full chain can take several minutes
@@ -250,7 +250,7 @@ test("every blueprint cell has one legal material, including the summit and the 
         assert.ok(fill(b, cell));
       }
     }
-    assert.equal(b.built, b.key === "tower" ? 14700 : 573800);
+    assert.equal(b.built, b.key === "tower" ? 58800 : 573800);
     assert.ok(Object.values(expected).every(n => n === 0));
     assert.deepEqual(b.remaining, expected);
     assert.equal(targetFor(b, "auto"), null);
@@ -490,4 +490,48 @@ test("stopping a paused truck stores the load once even if the source refilled",
   assert.equal(world.outer.wood, capacity + 4);
   assert.equal(world.stock.wood, 0);
   assert.equal(player.play!.summary.score, 0);
+});
+
+test("a partly built 12-floor tower gains 36 floors exactly once", () => {
+  const b = newWorld().sites[1];
+  Object.assign(b, { levels: 12, total: 14700, remaining: { B: 2940, M: 7056, G: 4704 } });
+  assert.ok(fill(b, targetFor(b, "B")!));
+  const next = targetFor(b, "B");
+  extendTower(b);
+  extendTower(b);
+  assert.equal(b.levels, 48);
+  assert.equal(b.total, 58800);
+  assert.equal(b.built, 1);
+  assert.equal(b.left, 1224);
+  assert.deepEqual(b.remaining, { B: 11759, M: 28224, G: 18816 });
+  assert.deepEqual(targetFor(b, "B"), next);
+});
+
+test("a previously finished tower needs scaffolding before floor 13", () => {
+  const world = newWorld();
+  const b = world.sites[1];
+  Object.assign(b, { levels: 12, total: 14700, built: 14700, z: 12, access: 11,
+    left: 0, beams: 0, cursor: { B: 1225 }, remaining: { B: 0, M: 0, G: 0 } });
+  extendTower(b);
+  assert.equal(b.left, 1225);
+  assert.equal(b.beams, 245);
+  assert.equal(targetFor(b, "auto")!.k, 0);
+  assert.equal(fill(b, targetFor(b, "B")!), false);
+  const a = builder(world);
+  a.start(1, "chain", "auto");
+  a.until(() => b.built === 14701);
+  assert.equal(b.access, 12);
+});
+
+test("builders extend the last scaffold and reach floor 48", () => {
+  const world = newWorld();
+  const b = world.sites[1];
+  Object.assign(b, { z: 47, access: 46, built: 47 * 1225, remaining: { B: 245, M: 588, G: 392 } });
+  world.stock.T = world.stock.P = world.stock.B = 1;
+  const a = builder(world);
+  a.start(1, "build", "B");
+  a.until(() => b.built === 47 * 1225 + 1);
+  assert.equal(b.access, 47);
+  assert.deepEqual(a.changes.events.map(e => e.action), ["post", "deck", "place"]);
+  assert.deepEqual(a.changes.events.at(-1)!.cell, [47, 0, 0]);
 });
