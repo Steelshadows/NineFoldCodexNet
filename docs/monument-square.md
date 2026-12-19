@@ -118,6 +118,23 @@ One shared section per rise means **74 sections for the pyramid and 11 for the t
 
 In the shared implementation, identify each section by monument and destination layer. Commit an installation only if the previous state still matches (missing → support → complete). If two builders race, the second keeps or returns the unused material and recalculates the route. Recheck access after reconnecting and before placement. Never consume a second piece for an already installed part.
 
+## Job skills
+
+Each builder keeps a separate skill for each kind of work. Every successful work step adds one practice point to its skill, including steps inside an automated chain. Making and placing a chiseled block gives one point each for gathering clay, hardening, chiseling and placing. Both monuments share the same clay and placement skills. Fitting sticks and laying planks both train scaffolding. Sawing planks and cutting sticks are separate skills, as are smelting beams and smelting glass.
+
+| Skill level | Completed steps in this skill | Time per step |
+| ---: | ---: | ---: |
+| 1 | 0 | 5.0 s |
+| 2 | 5 | 4.5 s |
+| 3 | 20 | 4.0 s |
+| 4 | 50 | 3.5 s |
+| 5 | 100 | 3.0 s |
+| 6 | 200 | 2.5 s |
+
+The server records practice immediately. The next step uses the new duration. A paused or interrupted step never earns partial credit. Each skill keeps its level and practice count across sessions and devices. The work panel shows the current skill and its next milestone. The skill list shows all levels and times.
+
+Travel, pickups, deliveries, waiting and failed attempts earn no practice. Walking speed, the single carry slot, material costs and points per completed step stay the same. The session score still posts when play ends. The timing examples below assume level 1.
+
 ## Idle work
 
 One account runs **one job at a time** across both monuments and all devices. One avatar performs the work in person. It must reach the right station before a work tick can start. Choose a site, a mode and a material or step. Start the order to repeat it until stopped or the monument is complete. Show the next action, its countdown, the item being handled and any reason for waiting.
@@ -133,7 +150,7 @@ One account runs **one job at a time** across both monuments and all devices. On
 
 A job follows **walk → work → carry → walk → work**. Each action has a physical destination. Dig clay at the pit, harden at the kiln, chisel at the bench, dry at the racks, collect ore at the mine or sand at the bank, and smelt at the smelter. Follow the scaffold to the chosen cell before placing. Station bins and the depot share one inventory. A production job can deposit into its local bin. A builder using stock collects the piece at the depot.
 
-**Proposed pace.** Each tick lasts five seconds. Each gathering, processing or placement step takes one full work tick. A walk takes the route length divided by walking speed, rounded up to whole ticks. A builder already in position spends zero ticks on travel. The study moves up to 360 map units per tick, with vertical displacement doubled to account for isometric projection. Screen size and zoom never change travel time. The server would own the route, starting tick, destination and arrival tick. Clients animate between them. Reduced motion can update the position at tick boundaries.
+**Proposed pace.** Each tick lasts five seconds. Each work step takes five seconds at level 1. Skills shorten work steps in half-second increments. Travel uses the original five-second ticks. A walk takes the route length divided by walking speed, rounded up to whole ticks. A builder already in position spends zero ticks on travel. The study moves up to 360 map units per tick, with vertical displacement doubled to account for isometric projection. Screen size and zoom never change travel time. The server would own the route, starting tick, destination and arrival tick. Clients animate between them. Reduced motion can update the position at tick boundaries.
 
 **First chiseled block in the study.** The pyramid opens at tier 33 with access up to tier 32. The builder visits the stick depot, fits the support, fetches a plank and lays the deck. It then gathers clay, hardens it, chisels it and places the block. The test route takes 40 travel ticks and six work ticks, or **3 minutes 50 seconds**. The next block on this tier reuses the staircase. A specialist repeating **Harden clay** stays at the kiln and can finish a block every five seconds while inputs and space last.
 
@@ -190,6 +207,7 @@ For an implementation review, start with the existing TypeScript Worker and D1 c
 7. Empty all three timber depots. Assign a builder. Verify it makes a stick and a separate plank from two wood, in order, and uses the completed section for the next placement. Stop after fitting a stick and verify the next builder continues with a plank.
 8. Check native fullscreen and the viewport fallback. Pan from grove to shoreline, zoom, switch between chat and work, then follow the avatar. Verify that neither the timer nor position resets.
 9. Follow a loaded builder up the scaffold. Verify one item over the helmet and a chat bubble above it. Pause, resume, install the piece and confirm the slot empties. Stop mid-trip and verify one item returns to stock.
-10. Reproduce the receipt above. Close in two tabs, retry after a lost response and simulate a phone going offline. Verify one score posting and no extra ticks.
+10. Complete five clay gathers. Check that the sixth takes 4.5 seconds, ore stays at five seconds and walking speed is unchanged. End the session and verify the skill survives rejoining.
+11. Reproduce the receipt above. Close in two tabs, retry after a lost response and simulate a phone going offline. Verify one score posting and no extra ticks.
 
 **Decisions to test with players.** Is five seconds comfortable for a conversation? Does the group want work to continue after leaving? Once both monuments are finished, should everyone keep the finished square indefinitely or vote to start a new build while preserving the previous record?
