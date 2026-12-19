@@ -7,6 +7,7 @@ import { isUuid } from "./ids";
 import { appDetails, appStore, home, settings } from "./launcher-pages";
 import { legalPage } from "./legal";
 import { appStorePath, modules, modulePath, modulesForRole, type FeatureModule } from "./modules";
+import { sweepSquare } from "./monument-square/store";
 import { dashboard, notificationComposer } from "./notification-pages";
 import { listNotifications, parseNotificationDraft, sendNotification, updateNotification } from "./notifications";
 import { account, administration, appAccess, invitation, ownerSetup, page, redirect, signIn } from "./pages";
@@ -234,7 +235,7 @@ async function route(request: Request, env: Env, origin: URL) {
 
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
-    await clearExpiredGoogleImports(env.DB);
+    await Promise.all([clearExpiredGoogleImports(env.DB), sweepSquare(env.DB)]);
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {

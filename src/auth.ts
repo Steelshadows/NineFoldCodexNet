@@ -1,3 +1,4 @@
+import { closeGame } from "./monument-square/store";
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -356,7 +357,13 @@ export async function handleAuth(request: Request, env: Env, origin: URL, path: 
 
   if (path === "/auth/sign-out") {
     const value = readCookie(request, "ninefold-session", origin);
-    if (value) await DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await hash(value)).run();
+    if (value) {
+      const row = await DB.prepare("DELETE FROM sessions WHERE token_hash = ? RETURNING user_id")
+        .bind(await hash(value)).first<{ user_id: string }>();
+      // Signing out must still work when game storage is unavailable. The
+      // scheduled cleanup will settle an abandoned session on the next sweep.
+      if (row) await closeGame(DB, row.user_id).catch(() => console.warn("Square cleanup deferred"));
+    }
     return new Response(null, {
       status: 303,
       headers: { Location: "/sign-in", "Set-Cookie": cookie("ninefold-session", "", 0, origin) },

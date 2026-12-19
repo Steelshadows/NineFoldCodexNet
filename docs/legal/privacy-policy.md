@@ -8,6 +8,7 @@
 - **Preferences and activity.** NineFold stores your theme, wallpaper, Home layout, and notification history. Notification records include messages, senders, recipients, and whether a recipient reads or dismisses them. Sharing records identify the accounts and apps involved and record requests, decisions, revocations, and blocks.
 - **Calendar.** Calendar stores event titles, dates and times, time zones, locations, and notes. When you import events from Google, NineFold also stores imported details and information that identifies and updates those event copies.
 - **Spoon Planner.** NineFold stores your selected mood, planned spoon value, and optional note with the appointment they belong to. Calendar and Spoon Planner entries can contain sensitive information, including information about your health, depending on what you enter or import.
+- **Monument Square.** The game saves your in-game location, job and carried item, completed work, skills, play sessions, scores, chat messages and reports. This lets your builder resume work, contribute to the shared world and receive credit for completed steps.
 - **Information you send us.** If you contact the operator or freely contribute material for the project to use, NineFold uses what you provide to respond and to run and improve the project for noncommercial purposes.
 
 Members need an invitation and passkey to create and use an account. Profile details, app entries, Google import, and sharing are choices you control.
@@ -18,6 +19,7 @@ NineFold uses account and app information to sign you in, remember settings, del
 
 ## Who can see information
 
+- **Monument Square players.** When you enter, other players with access can see your display name or builder alias, avatar, in-game location, current job, carried item, chat and published score. The game keeps detailed work records, skill counts and session receipts private to your account. Administrators with game access can see which messages were reported and remove messages. Everyone in the square can read global chat, including messages shown in speech bubbles.
 - **NineFold administrators.** Administrators can manage invitations, see profile and account access information, grant apps, and send notifications. Private app records are available to the account that owns them and to accounts the owner allows to view them. The operator may need limited access to information to support the service, respond to a security incident, or meet legal obligations. Google data is subject to the access limits below.
 - **People you approve.** In Shared apps, you can give a specific account read-only access to a specific app. Calendar sharing can show event details, imported descriptions, and personal notes. Spoon Planner sharing can show appointment summaries and your mood, spoons, and plan notes. Display names and account IDs help identify the people involved. In **Account → Manage sharing**, you can revoke access or block future requests. Revocation ends future access through NineFold. A recipient may still have copies they previously made.
 - **Service providers and legal recipients.** Cloudflare hosts and protects NineFold and stores app data in Cloudflare D1. It processes information such as IP addresses and request metadata to deliver and secure the service. Google handles authorization and calendar access when you choose to import. Information may be disclosed where required by applicable law. Service processing can take place in other countries. Contact the operator for information about applicable transfer safeguards. [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) · [Google Privacy Policy](https://policies.google.com/privacy)
@@ -37,6 +39,8 @@ NineFold’s use and transfer of information received from Google APIs to any ot
 - **Time zone.** The time-zone cookie lets Calendar and Spoon Planner show appointment times in your device’s zone. It lasts up to one year.
 
 ## How long information is kept
+
+Monument Square shows up to 50 messages from the last 24 hours. A scheduled cleanup removes older messages and their reports. Removing a message also removes its reports. Work records, skills and session scores stay with your account across visits. Completed construction and shared materials remain in the world.
 
 NineFold keeps account details, settings, app data, notification records, and sharing history for as long as needed to provide and manage your account and the service. An expired invitation or a dismissed notification can still have a stored record. You can remove individual events in Calendar. Removing an event also removes its linked Spoon Planner entry. Deleted data can remain in Cloudflare recovery copies until the recovery window expires. Records required for security or legal obligations may be kept for the relevant period. [Cloudflare D1 recovery windows](https://developers.cloudflare.com/d1/reference/time-travel/)
 

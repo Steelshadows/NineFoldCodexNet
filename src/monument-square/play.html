@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="THEME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Monument Square · NineFold</title>
+<link rel="stylesheet" href="/monument-square.css">
+<script src="/monument-square.js" defer></script>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+   <path fill="#175742" d="M24 0 46 12V36L24 48 2 36V12Z"/>
+   <path fill="#90c095" d="M6 22 24 32 42 22V31L24 41 6 31Z"/>
+   <path fill="#ffca64" d="m6 22 18-10 18 10-18 10Z"/>
+   <path fill="#db8538" d="m14 14 10 5 10-5v8l-10 5-10-5Z"/>
+   <path fill="#fff1b7" d="m14 14 10-6 10 6-10 5Z"/>
+  </svg>
+  <div><div class="eyebrow"><a href="/">‹ NineFold Home</a></div><h1>Monument Square</h1></div>
+ </div>
+ <button class="session" id="session" disabled>Session · <span id="points">0 pts</span></button>
+</header>
+<main inert>
+  <div class="world">
+   <svg id="map" viewBox="0 0 3200 1900" tabindex="0" role="group" aria-label="Isometric plaza. Tap or use arrow keys to roam when off duty. Assigned builders walk automatically.">
+    <g id="land"></g><g id="buildings"></g><g id="trail"></g><g id="crowd"></g><g id="me"></g>
+   </svg>
+   <button id="online" class="badge">Builders</button>
+   <button id="expand">Full screen</button>
+   <div class="camera">
+    <select id="jump" aria-label="View a location">
+     <option value="hub">Plaza</option><option value="all">World map</option>
+     <option value="pyramid">Pyramid</option><option value="tower">Skyscraper</option>
+     <option value="wood">Forest</option><option value="P">Sawmill</option>
+     <option value="clay">Clay pit</option><option value="ore">Ore mine</option><option value="sand">Sand bank</option>
+     <option value="B">Smelter</option><option value="S">Kiln</option><option value="M">Drying racks</option>
+     <option value="depot">Block depot</option><option value="pan">Custom</option>
+    </select>
+    <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+    <button id="follow">Follow</button><span id="legend">Drag to explore</span>
+   </div>
+   <div id="bubbles" aria-hidden="true"></div>
+  </div>
+ <button id="drawer"><b>Controls</b><span id="drawerTask"></span></button>
+ <aside>
+  <div class="job">
+   <div class="spread"><b id="task" aria-live="polite"></b><small id="countdown"></small></div>
+   <div class="track"><div id="bar"></div></div>
+   <div class="hint" id="detail"></div>
+   <div id="practice"></div>
+  </div>
+  <div class="actions">
+   <button class="primary" id="run">Start job</button>
+   <button id="stop" hidden>Stop job</button>
+   <button id="skills">Skills</button>
+  </div>
+  <nav aria-label="Square panels">
+   <button id="workTab" aria-pressed="true" aria-controls="orders">Work orders</button>
+   <button id="chatTab" aria-pressed="false" aria-controls="chat">Global chat</button>
+  </nav>
+  <div id="orders">
+   <h2>Work orders</h2>
+   <div class="tabs"><button id="pyramid">Pyramid <span></span></button><button id="tower">Skyscraper <span></span></button><button id="timber">Timber<span>Depots</span></button></div>
+   <div class="spread"><label for="mode">Automation</label><small id="layer"></small></div>
+   <select id="mode">
+    <option value="chain">Make &amp; place</option>
+    <option value="stock">Fill storage</option>
+    <option value="build">Build from storage</option>
+    <option value="step">Single step</option>
+   </select>
+   <div class="spread"><label id="binLabel">Material</label><small>Shared stock</small></div>
+   <div id="binList" role="group" aria-labelledby="binLabel"></div>
+   <div id="route"></div><div id="access"></div><button id="review">Review session</button>
+  </div>
+ </aside>
+ <div class="chat" id="chat">
+  <div class="spread"><h2>Global chat</h2><button id="mute">Chat settings</button></div>
+  <button id="backWork">Back to work orders</button>
+  <div id="messages" role="log" aria-label="Global messages"></div>
+  <small>Everyone in the square can read your messages and see your chat bubbles.</small>
+  <form id="chatForm"><input aria-label="Message everyone in the square" maxlength="160" placeholder="Message the square…" required autocomplete="off"><button class="primary">Send</button></form>
+ </div>
+</main>
+
+<div id="feedback" role="status" hidden></div>
+<noscript>Enable JavaScript to enter Monument Square.</noscript>
+<dialog id="welcome" aria-labelledby="welcomeTitle">
+ <div class="eyebrow">NineFold · Shared world</div>
+ <h2 id="welcomeTitle">Build together</h2>
+ <p>Pick a job and your builder will walk to each station. Train a skill by repeating the work. Finish a session to post your points.</p>
+ <p>Other players can see your name, location, task, carried item, chat and posted score. Messages stay for up to 24 hours. <a href="/privacy">Privacy</a></p>
+ <p id="entryError" role="alert"></p>
+ <div class="spread"><a href="/">Home</a><button class="primary" id="enter">Enter square</button></div>
+</dialog>
+<dialog id="sheet" aria-labelledby="heading">
+ <div class="spread"><h2 id="heading"></h2><button id="close">Close</button></div>
+ <div id="content"></div>
+ <div id="sheetActions"></div>
+</dialog>
+</body>
+</html>

@@ -1,8 +1,25 @@
 # Monument Square
 
-**A proposed NineFold app · Game design draft**
+**NineFold app · First playable version and design notes**
 
 A friend calls out “Last corner!” from the pyramid. You set your job to **Fill storage → Chiseled block** and watch your builder walk to the clay pit. While you chat, your builder carries the clay to the kiln, then takes the hardened block to the chisel bench. Your friend takes it from shared storage and sets it in the last corner. Everyone sees the new tier open. When you leave, your recap credits you for making the block and your friend for placing it.
+
+## Play the NineFold version
+
+After an administrator grants **Monument Square**, open it in the App store or at `/modules/monument-square`. Choose **Enter square**. Everyone starts with the same empty sites and depots in a new world. Existing worlds resume where the group left off. Choose **Pyramid → Make & place → Auto** to make the first chiseled corner. A new builder starts with a 25-second walk to the clay pit. Open **Skills** to see all 13 skills, current times and the number of steps to the next level. [Setup and test commands](../README.md#run-locally)
+
+### What the first version implements
+
+- **Movement and work.** Tap a road or focus the map and use arrow keys or WASD. Off-road destinations snap to the nearest connected road. A job takes control of the avatar until stopped. Use the site buttons to inspect the active layer and the online count to see other builders. The first release uses the order panel for coordination. Tapping a building for suggested orders and a full contributor directory remain design ideas.
+- **Multiplayer.** The Worker processes each account's due work when it receives a request. The browser asks for updates every 2.5 seconds while visible, at action deadlines and every 10 seconds while hidden if the browser allows. The client animates between updates. This version targets a small playtest group. Measure poll traffic and D1 costs before expanding access.
+- **Shared state.** Migration `0011_monument_square.sql` adds a single world, a builder record per account, work events, receipts, chat and reports. The server stores a cursor per material on the current layer. All earlier cells of that material are occupied, so even the widest tier needs only two cursors. The browser reconstructs the surface from the blueprint. Each change uses a conditional revision update and a fresh writer ID in one D1 batch. The first valid write wins a tie. A conflicting request reloads the committed state and checks the action again.
+- **Work history.** A completed step records its session, sequence, job, iteration, mode, site, time, materials, target coordinates where applicable, points and whether it finished a run. A stopped chain retains its partial history. A scaffold section uses its destination layer as its shared iteration number. Practice is saved at each success. The session summary and lifetime score are saved together on close. The leaderboard shows the top ten posted totals among current members.
+- **Disconnects.** A connected tab keeps one session alive for the account. Rejoining within 60 seconds resumes the route and settles elapsed steps. After that gap the server closes at the last confirmed activity and awards no further work. The next request for that account or a scheduled sweep every 15 minutes settles abandoned sessions. The sweep handles up to eight per invocation. End the session explicitly for immediate posting.
+- **Chat.** The feed shows the latest 50 messages from the past 24 hours. Messages allow 160 characters and a 1.5-second interval. Tap another name to mute for this page visit or report a message. Administrators with game access see flags in the feed and can remove messages. The scheduled sweep deletes expired messages and their reports.
+
+### Original design study
+
+The illustrations and the two sample routes below show a later stage of construction. The standalone study uses a simulated clock. Persistent skills, live members and server scoring belong to the NineFold app.
 
 ![Phone layout with the shared plaza, the first route to the stick depot and the next scaffold requirement.](monument-square-mobile.png)
 
@@ -198,8 +215,8 @@ For an implementation review, start with the existing TypeScript Worker and D1 c
 
 ## First playtest
 
-1. In the future multiplayer app, join with two granted accounts and a third without access. Verify only the first two see the same sites and chat. Revoke one grant during play.
-2. On a phone, start the chiseled route. Verify the initial trip to the stick depot, then the plank, then the chiseled route. Verify 46 ticks to first placement. Chat in transit and verify one moving bubble and one feed entry. Tap the ground during the walk, work and pause. The route must stay intact. Stop and confirm free walking resumes.
+1. Join with two granted accounts and a third without access. Verify only the first two see the same sites and chat. Revoke one grant during play.
+2. On a phone, start a chiseled route. Chat in transit and verify one moving bubble and one feed entry. Tap the ground during the walk, work and pause. The route must stay intact. Stop and confirm free walking resumes. For the original 46-tick example with scaffolding, use the standalone study.
 3. Run a complete pyramid chain on an interior cell and an edge. Verify exactly one extra step for the edge. Complete the cap and check the totals.
 4. Fill all three skyscraper bins. Check that glass waits for the frame. Let two builders compete for the last pane and verify a single debit, cell and credit.
 5. Switch jobs with clay in hand, exhaust stock, replenish it from another account, and resume. Check conservation of items and no points for waiting.

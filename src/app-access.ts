@@ -1,3 +1,5 @@
+import { key as squareKey } from "./monument-square/model";
+import { closeGame } from "./monument-square/store";
 import type { Session } from "./auth";
 import { modulesForRole, type FeatureModule } from "./modules";
 
@@ -37,4 +39,5 @@ export async function changeAppAccess(
   }
   await db.prepare("DELETE FROM account_app_access WHERE account_id = ? AND app_key = ?")
     .bind(userId, app.key).run();
+  if (app.key === squareKey) await closeGame(db, userId);
 }

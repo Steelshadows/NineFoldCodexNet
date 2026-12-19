@@ -5,12 +5,13 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "assets": "esbuild passkeys=src/passkeys-browser.ts launcher=src/launcher-browser.ts --bundle --minify --outdir=public",
+    "assets": "esbuild passkeys=src/passkeys-browser.ts launcher=src/launcher-browser.ts monument-square=src/monument-square/browser.ts --bundle --minify --outdir=public",
     "dev": "npm run assets && wrangler dev --var APP_ORIGIN:",
     "check": "tsc --noEmit",
     "build": "npm run check && npm run assets && wrangler deploy --dry-run --outdir .wrangler/build",
     "db:local": "wrangler d1 migrations apply DB --local",
-    "owner:setup": "node scripts/owner-setup.mjs"
+    "owner:setup": "node scripts/owner-setup.mjs",
+    "test:square": "esbuild tests/monument-square.ts --bundle --platform=node --format=esm --outfile=.wrangler/tests/monument-square.mjs && node .wrangler/tests/monument-square.mjs"
   },
   "dependencies": {
     "@js-temporal/polyfill": "0.5.1",

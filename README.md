@@ -1,6 +1,6 @@
 # NineFoldCodexNet
 
-A phone-first web app platform on TypeScript, Cloudflare Workers, and D1. It includes owner setup, passkey sign-in, member invitations, Hello World, and a private Calendar. See the [platform design](docs/README.md).
+A phone-first web app platform on TypeScript, Cloudflare Workers, and D1. It includes owner setup, passkey sign-in, member invitations, private planning apps and a shared building game. See the [platform design](docs/README.md).
 
 ## Use the launcher
 
@@ -28,6 +28,12 @@ Use **Source calendar** to filter the month and day views. Choose **Remove event
 
 Grant **Spoon Planner** under **Administration → Manage app access**. Open it from the **App store** or a Home shortcut. Scroll through appointment days, then open an appointment to save your anticipatory mood, planned spoon value, and optional note. Positive spoon values are expenditure and negative values are recovery. [Spoon Planner](docs/spoon-planner.md)
 
+## Play Monument Square
+
+Grant **Monument Square** under **Administration → Manage app access**. Open it from the **App store** or a Home shortcut and choose **Enter square**. All granted members build in the same world. Tap a road to walk, or choose a site, automation mode and material and tap **Start job**. A new square has empty foundations and depots. **Make & place → Auto** works from scratch.
+
+Open **Skills** to see how quickly you do each task. For a quick first level, choose **Pyramid → Single step → Gather clay** and let your builder finish five gathers. Use **Session → End session & post score** to return your load and publish your points. [Game rules and implementation notes](docs/monument-square.md)
+
 ## Use Shared apps
 
 Grant **Shared apps** in Administration. Enter another person's Account ID and select an app to request read-only access. The owner responds from their Dashboard and can manage requests, access, and blocks under **Account → Manage sharing**. Approved views appear in **Shared apps**. [Shared apps](docs/sharing.md)
@@ -47,7 +53,7 @@ Open `http://localhost:8787/setup` and enter the one-time setup code printed by 
 
 To invite someone, open **Administration** and choose **Create invitation**. Copy and share the link privately. Anyone who receives the link can use it once within 72 hours to create a member account. Recipients open the link while signed out, create a passkey, then sign in.
 
-`npm run build` type-checks the code, builds the browser asset, and bundles the Worker for a dry run. Wrangler uses local D1 for development.
+`npm run build` type-checks the code, builds the browser assets, and bundles the Worker for a dry run. Wrangler uses local D1 for development. Run `npm run assets` after changing client TypeScript while the local Worker is running. Run `npm run test:square` to test Monument Square's simulation with a controlled clock.
 
 ## Deploy to Cloudflare
 
@@ -60,6 +66,6 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
    ```
 
 4. For a new installation, generate the production setup code with `npm run owner:setup -- --remote`. On the final hostname, open `/setup`, enroll the owner's passkey, and sign in. Add a backup passkey on a separate device or hardware security key before relying on the account.
-5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan.
+5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan. For Monument Square, check that migration `0011_monument_square.sql` has run before deploying the Worker, then grant access to playtest accounts. The migration grants no access itself.
 
 Email delivery, recovery, and account suspension controls are later milestones. The owner setup command closes after successful enrollment. Keep access to the Cloudflare deployment account and both passkeys for recovery.

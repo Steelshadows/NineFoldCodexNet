@@ -1,6 +1,8 @@
 import type { Env, Role, Session } from "./auth";
 import { handleCalendar, readSharedCalendar } from "./calendar";
 import { calendarKey, clearCalendarPath, googleCallbackPath, googleImportPath } from "./calendar/paths";
+import { handleMonumentSquare } from "./monument-square";
+import { api as squareApi, key as squareKey } from "./monument-square/model";
 import type { Appearance } from "./preferences";
 import { handleSharedApps } from "./sharing";
 import { sharedAppsKey, sharedAppViewPath, type SharedAppView } from "./sharing/paths";
@@ -58,6 +60,13 @@ export const modules: readonly FeatureModule[] = [
       scope: "appointment summaries, anticipated moods, spoon estimates, and plan notes",
       open: readSharedSpoonPlanner,
     },
+  },
+  {
+    key: squareKey,
+    title: "Monument Square",
+    description: "Meet other builders, learn trades and construct two monuments in a shared world.",
+    handle: handleMonumentSquare,
+    routes: [{ path: squareApi, form: true }],
   },
   {
     key: sharedAppsKey,

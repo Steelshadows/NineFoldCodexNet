@@ -4,3 +4,4 @@ node_modules/
 .env*
 public/passkeys.js
 public/launcher.js
+public/monument-square.js

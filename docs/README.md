@@ -20,7 +20,7 @@ Administrators share invitation links directly. Verified email addresses and aut
 - [Identity and administration](identity-and-administration.md) covers sign-in, invitation redemption, roles, and administrative actions.
 - [User experience](user-experience.md) covers screens, navigation, and how the layouts adapt across devices.
 - [Calendar and Google import](calendar.md) describes the Calendar app and how the discovery plan can inform future apps.
-- [Monument Square](monument-square.md) proposes a shared isometric building game with idle jobs and social chat.
+- [Monument Square](monument-square.md) covers the playable shared building game, skill progression, construction rules and session scoring.
 - [Spoon Planner](spoon-planner.md) covers the agenda and private plans linked to appointments.
 - [Shared apps](sharing.md) covers access requests, read-only views, and sharing controls.
 
