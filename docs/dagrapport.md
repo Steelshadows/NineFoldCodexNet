@@ -2,7 +2,7 @@
 
 Grant **Dagrapport** in **Administration → Manage app access**, then launch it from the App Store or Home. Choose a day and use **Log activity** to save an activity with any mood, actual spoon value, or notes you want to record. Positive values are expenditure and negative values are recovery. The day shows totals for saved values.
 
-You can save a start time, an end time, or both. Add an end date for an activity that ends on a later day. Dagrapport sorts by start time or by end time when only the end is recorded. Entries with no time follow the timed entries. When times match, the newest entry appears first. Older entries with a timed Calendar link show the available appointment time.
+The optional spoon slider runs from −12 for recovery through +12 for expenditure and starts at zero on new entries. Moving the slider selects **Record spoon value**. You can also select it to save zero. You can save a start time, an end time, or both for the report day. Dagrapport sorts by start time or by end time when only the end is recorded. Entries with no time follow the timed entries. When times match, the newest entry appears first. Older entries with a timed Calendar link show the available appointment time.
 
 - Use **Calendar appointment** to link to an appointment on the report date. Existing native, imported, and recurring appointments are available with Calendar or Spoon Planner access. A link identifies the individual occurrence of a recurring event.
 - With both Spoon Planner and Dagrapport access, open an appointment in Spoon Planner and choose **Log in Dagrapport**. Dagrapport preselects the appointment or opens its existing entry for that day. A saved Spoon Planner estimate appears beside the actual value while that appointment remains available.

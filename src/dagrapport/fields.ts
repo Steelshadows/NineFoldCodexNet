@@ -1,4 +1,4 @@
-import { dayNumber, fromDayNumber, localDateTime, parseCalendarDay, type CalendarDay } from "../calendar/dates";
+import { dayNumber, localDateTime, parseCalendarDay, type CalendarDay } from "../calendar/dates";
 import { eventLimits, validateEvent, type EventInput, type EventSummary } from "../calendar/events";
 import { moods, parseSpoonValue, type Mood } from "../spoon-planner/fields";
 
@@ -32,7 +32,6 @@ export interface ReportFields {
   spoons: string;
   note: string;
   appointment: string;
-  lastDate: string;
   startTime: string;
   endTime: string;
 }
@@ -46,8 +45,8 @@ export function reportFields(
   return {
     title: entry?.title ?? appointment?.title ?? "", mood: entry?.mood ?? "", spoons: entry?.spoons?.toString() ?? "",
     note: entry?.note ?? "", appointment: entry?.eventId ?? appointment?.id ?? "",
-    lastDate: timing?.endDay == null ? "" : fromDayNumber(timing.endDay).toString(),
-    startTime: timing?.startTime ?? "", endTime: timing?.endTime ?? "",
+    startTime: timing?.startTime ?? "",
+    endTime: entry?.timing?.endTime ?? (originalTiming?.endDay === null ? originalTiming.endTime ?? "" : ""),
   };
 }
 
@@ -76,13 +75,15 @@ export function readReportFields(form: FormData): ReportFields {
     const value = form.get(name);
     return typeof value === "string" ? value.trim() : "";
   };
+  const spoons = form.has("spoon-slider")
+    ? (form.get("record-spoons") === "yes" ? field("spoon-slider") : "") : field("spoons");
   return {
-    title: field("title"), mood: field("mood"), spoons: field("spoons"), note: field("note"),
-    appointment: field("appointment"), lastDate: field("last-date"), startTime: field("start-time"), endTime: field("end-time"),
+    title: field("title"), mood: field("mood"), spoons, note: field("note"),
+    appointment: field("appointment"), startTime: field("start-time"), endTime: field("end-time"),
   };
 }
 
-export function validateReport(fields: ReportFields, day: CalendarDay): { report: ReportContent } | { error: string } {
+export function validateReport(fields: ReportFields, savedTiming?: ReportTiming | null): { report: ReportContent } | { error: string } {
   const { title, note } = fields;
   if (!title || title.length > eventLimits.title || /[\x00-\x1f\x7f]/.test(title)) {
     return { error: `Enter an activity of up to ${eventLimits.title} characters on one line.` };
@@ -93,20 +94,17 @@ export function validateReport(fields: ReportFields, day: CalendarDay): { report
     || note.length > reportNoteLimit || note.includes("\0")) {
     return { error: "Choose a listed mood, a whole spoon value from −12 to +12, or leave those fields blank. Notes can be up to 2,000 characters." };
   }
-  const { startTime, endTime, lastDate } = fields;
+  const { startTime, endTime } = fields;
   const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
   if ((startTime && !clock.test(startTime)) || (endTime && !clock.test(endTime))) {
     return { error: "Enter a valid start or end time." };
   }
-  const endDate = endTime && lastDate ? parseCalendarDay(lastDate) : day;
-  if (!endDate || endDate.toString() < day.toString()) {
-    return { error: "Choose an end date on or after the report date." };
+  // Keep the date of an existing overnight end time when the edit leaves that time as saved.
+  const endDay = endTime && endTime === savedTiming?.endTime ? savedTiming.endDay : null;
+  if (endDay === null && startTime && endTime && endTime < startTime) {
+    return { error: "Choose an end time at or after the start time on the report day." };
   }
-  const sameDay = endDate.equals(day);
-  if (sameDay && startTime && endTime && endTime < startTime) {
-    return { error: "Choose an end time at or after the start time, or set a later end date." };
-  }
-  const timing = { startTime: startTime || null, endTime: endTime || null, endDay: sameDay ? null : dayNumber(endDate) };
+  const timing = { startTime: startTime || null, endTime: endTime || null, endDay };
   return { report: { title, note, mood, spoons, timing } };
 }
 
@@ -116,13 +114,13 @@ export function retroactiveEvent(
   const timed = Boolean(fields.startTime || fields.endTime);
   const result = validateEvent({
     title: fields.title, location: "", notes: "", allDay: !timed,
-    startDate: day.toString(), endDate: fields.lastDate || day.toString(),
+    startDate: day.toString(), endDate: day.toString(),
     startTime: fields.startTime, endTime: fields.endTime,
   }, zone);
   if ("error" in result) return result;
   const event = result.event;
   if (event.endDay !== null ? event.endDay - 1 > dayNumber(today) : event.endAt > now) {
-    return { error: "Choose an end date or time that has already passed." };
+    return { error: "Choose a report day or end time that has already passed." };
   }
   return result;
 }

@@ -4,6 +4,7 @@ export function configureSpoonPlanner() {
   const slider = document.querySelector<HTMLInputElement>("[data-spoon-slider]");
   const label = document.querySelector<HTMLOutputElement>("#spoon-value-label");
   if (slider && label) {
+    const record = slider.form?.querySelector<HTMLInputElement>("[data-record-spoons]");
     const showSpoons = () => {
       const value = slider.valueAsNumber;
       const text = spoonLabel(value);
@@ -11,7 +12,10 @@ export function configureSpoonPlanner() {
       const meaning = value > 0 ? " expenditure" : value < 0 ? " recovery" : "";
       slider.setAttribute("aria-valuetext", text + meaning);
     };
-    slider.addEventListener("input", showSpoons);
+    slider.addEventListener("input", () => {
+      if (record) record.checked = true;
+      showSpoons();
+    });
     showSpoons();
   }
 

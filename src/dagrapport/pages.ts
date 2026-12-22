@@ -4,7 +4,7 @@ import { eventLimits, type EventSummary } from "../calendar/events";
 import { calendarUrl } from "../calendar/pages";
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
-import { spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "../spoon-planner/fields";
+import { parseSpoonValue, spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "../spoon-planner/fields";
 import { plannerUrl } from "../spoon-planner/pages";
 import {
   actualMoods, appointmentTiming, reportNoteLimit, reportOrderTime, type ReportEntry, type ReportFields, type ReportTiming,
@@ -132,6 +132,7 @@ export function reportEditor(
   const window = calendarDayWindow(day, zone);
   const clock = appointments.length ? agendaClock(zone) : null;
   const heading = entry ? "Edit activity" : "Log activity";
+  const spoons = parseSpoonValue(fields.spoons);
   const options = appointments.map((event) => `<option value="${escape(event.id)}"${selected === event.id ? " selected" : ""}>
     ${escape(event.title)} · ${escape(agendaTime(event, window, clock!))}
   </option>`).join("");
@@ -164,25 +165,24 @@ export function reportEditor(
               <input id="report-end-time" type="time" name="end-time" value="${escape(fields.endTime.slice(0, 5))}">
             </div>
           </div>
-          <label for="report-last-date">End date <small>(optional)</small></label>
-          <input id="report-last-date" type="date" name="last-date" value="${escape(fields.lastDate.slice(0, 10))}">
           ${view.calendar ? `<p class="report-calendar-timing">For a timed Calendar appointment, enter both times in ${escape(zone)}. Leave both blank for all day.</p>` : ""}
         </fieldset>
-      <div class="calendar-editor-dates">
-        <div>
-          <label for="report-mood">Actual mood <small>(optional)</small></label>
-          <select id="report-mood" name="mood">
-            <option value="">Not set</option>
-            ${actualMoods.map(({ value, label }) => `<option value="${value}"${fields.mood === value ? " selected" : ""}>${escape(label)}</option>`).join("")}
-          </select>
-        </div>
-        <div>
-          <label for="report-spoons">Actual spoons <small>(optional)</small></label>
-          <input id="report-spoons" name="spoons" type="number" step="1" min="${spoonMinimum}" max="${spoonMaximum}"
-            value="${escape(fields.spoons.slice(0, 4))}" aria-describedby="report-scale">
-          <p class="calendar-zone" id="report-scale">−12 recovery to +12 expenditure</p>
-        </div>
+      <label for="report-mood">Actual mood <small>(optional)</small></label>
+      <select id="report-mood" name="mood">
+        <option value="">Not set</option>
+        ${actualMoods.map(({ value, label }) => `<option value="${value}"${fields.mood === value ? " selected" : ""}>${escape(label)}</option>`).join("")}
+      </select>
+      <div class="spoon-range-heading">
+        <label for="report-spoons">Actual spoons <small>(optional)</small></label>
+        <output for="report-spoons" id="spoon-value-label">${spoonLabel(spoons ?? 0)}</output>
       </div>
+      <input id="report-spoons" type="range" name="spoon-slider" min="${spoonMinimum}" max="${spoonMaximum}" step="1"
+        value="${spoons ?? 0}" aria-describedby="report-scale" data-spoon-slider>
+      <div class="spoon-scale" id="report-scale"><span>−12 Recovery</span><span>0</span><span>+12 Expenditure</span></div>
+      <label class="report-spoon-choice">
+        <input type="checkbox" name="record-spoons" value="yes" data-record-spoons${spoons === null ? "" : " checked"}>
+        Record spoon value
+      </label>
       <label for="report-note">What happened? <small>(optional)</small></label>
       <textarea id="report-note" name="note" rows="4" maxlength="${reportNoteLimit}">${escape(fields.note.slice(0, reportNoteLimit))}</textarea>
       <div class="app-actions">

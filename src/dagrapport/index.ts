@@ -71,7 +71,7 @@ async function saveEntry(context: ModuleRequest, view: ReportView, form: FormDat
   const selected = await chooseLink(context, view, fields, entry);
   if ("error" in selected) return problem({ message: selected.error, status: 400 });
   if (!fields.title && selected.link.kind === "appointment") fields.title = selected.link.event.title;
-  const validated = validateReport(fields, view.day);
+  const validated = validateReport(fields, selected.link.kind === "new" ? null : entry?.timing);
   if ("error" in validated) return problem({ message: validated.error, status: 400 });
   if (await saveReport(db, session, id, dayNumber(view.day), validated.report, selected.link, entry?.revision ?? null)) {
     return redirect(reportUrl(view.day, { result: selected.link.kind === "new" ? "scheduled" : "saved" }));
