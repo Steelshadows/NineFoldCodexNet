@@ -76,6 +76,6 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
    ```
 
 4. For a new installation, generate the production setup code with `npm run owner:setup -- --remote`. On the final hostname, open `/setup`, enroll the owner's passkey, and sign in. Add a backup passkey on a separate device or hardware security key before relying on the account.
-5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan. Migration `0011_monument_square.sql` adds Monument Square storage. Migration `0012_lists.sql` adds Lists storage and editor access. Migration `0013_daily_reports.sql` adds Dagrapport storage. Grant the apps to the accounts that should use them.
+5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan. Migration `0011_monument_square.sql` adds Monument Square storage. Migration `0012_lists.sql` adds Lists storage and editor access. Migrations `0013_daily_reports.sql` and `0014_daily_report_timing.sql` add Dagrapport storage and optional activity times. Grant the apps to the accounts that should use them.
 
 Email delivery, recovery, and account suspension controls are later milestones. The owner setup command closes after successful enrollment. Keep access to the Cloudflare deployment account and both passkeys for recovery.

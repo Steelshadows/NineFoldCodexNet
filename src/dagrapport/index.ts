@@ -9,7 +9,8 @@ import { redirect } from "../pages";
 import { spoonPlannerKey } from "../spoon-planner/pages";
 import { listSpoonPlans } from "../spoon-planner/plans";
 import {
-  dayOnOrBefore, readReportFields, reportFields, retroactiveEvent, validateReport, type ReportEntry, type ReportFields,
+  appointmentTiming, dayOnOrBefore, readReportFields, reportFields, retroactiveEvent, validateReport,
+  type ReportEntry, type ReportFields,
 } from "./fields";
 import { removeReportPage, reportDayPage, reportEditor, reportProblem, type ReportView } from "./pages";
 import { reportUrl } from "./paths";
@@ -70,7 +71,7 @@ async function saveEntry(context: ModuleRequest, view: ReportView, form: FormDat
   const selected = await chooseLink(context, view, fields, entry);
   if ("error" in selected) return problem({ message: selected.error, status: 400 });
   if (!fields.title && selected.link.kind === "appointment") fields.title = selected.link.event.title;
-  const validated = validateReport(fields);
+  const validated = validateReport(fields, view.day);
   if ("error" in validated) return problem({ message: validated.error, status: 400 });
   if (await saveReport(db, session, id, dayNumber(view.day), validated.report, selected.link, entry?.revision ?? null)) {
     return redirect(reportUrl(view.day, { result: selected.link.kind === "new" ? "scheduled" : "saved" }));
@@ -115,7 +116,9 @@ export async function handleDagrapport(context: ModuleRequest) {
       const previous = await reportForAppointment(db, session.userId, dayNumber(view.day), prefill.id);
       if (previous) return redirect(reportUrl(view.day, { entry: previous }));
     }
-    return reportEditor(context, view, entry?.id ?? crypto.randomUUID(), reportFields(view.day, entry ?? undefined, prefill),
+    const originalTiming = entry?.timing === null
+      ? appointmentTiming(appointments.find((event) => event.id === entry.eventId), view.day, zone) : null;
+    return reportEditor(context, view, entry?.id ?? crypto.randomUUID(), reportFields(entry ?? undefined, prefill, originalTiming),
       appointments, entry ?? undefined);
   }
 

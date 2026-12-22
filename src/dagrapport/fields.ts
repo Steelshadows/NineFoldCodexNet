@@ -1,21 +1,29 @@
-import { dayNumber, parseCalendarDay, type CalendarDay } from "../calendar/dates";
-import { eventLimits, validateEvent, type EventInput } from "../calendar/events";
+import { dayNumber, fromDayNumber, localDateTime, parseCalendarDay, type CalendarDay } from "../calendar/dates";
+import { eventLimits, validateEvent, type EventInput, type EventSummary } from "../calendar/events";
 import { moods, parseSpoonValue, type Mood } from "../spoon-planner/fields";
 
 export const reportNoteLimit = 2000;
+
+export interface ReportTiming {
+  startTime: string | null;
+  endTime: string | null;
+  endDay: number | null;
+}
 
 export interface ReportContent {
   title: string;
   mood: Mood | null;
   spoons: number | null;
   note: string;
+  timing: ReportTiming;
 }
 
-export interface ReportEntry extends ReportContent {
+export interface ReportEntry extends Omit<ReportContent, "timing"> {
   id: string;
   day: number;
   eventId: string | null;
   revision: number;
+  timing: ReportTiming | null;
 }
 
 export interface ReportFields {
@@ -31,12 +39,36 @@ export interface ReportFields {
 
 export const actualMoods = moods.map((mood) => mood.value === "excited" ? { ...mood, label: "Excited" } : mood);
 
-export function reportFields(day: CalendarDay, entry?: ReportEntry, appointment?: { id: string; title: string }): ReportFields {
+export function reportFields(
+  entry?: ReportEntry, appointment?: { id: string; title: string }, originalTiming?: ReportTiming | null,
+): ReportFields {
+  const timing = entry?.timing ?? originalTiming;
   return {
     title: entry?.title ?? appointment?.title ?? "", mood: entry?.mood ?? "", spoons: entry?.spoons?.toString() ?? "",
-    note: entry?.note ?? "", appointment: entry?.eventId ?? appointment?.id ?? "", lastDate: day.toString(),
-    startTime: "", endTime: "",
+    note: entry?.note ?? "", appointment: entry?.eventId ?? appointment?.id ?? "",
+    lastDate: timing?.endDay == null ? "" : fromDayNumber(timing.endDay).toString(),
+    startTime: timing?.startTime ?? "", endTime: timing?.endTime ?? "",
   };
+}
+
+export function appointmentTiming(event: EventSummary | undefined, day: CalendarDay, zone: string): ReportTiming | null {
+  if (!event || event.startDay !== null) return null;
+  const start = localDateTime(event.startAt, zone);
+  const end = localDateTime(event.endAt, zone);
+  const endDate = end.toPlainDate();
+  return {
+    startTime: start.toPlainDate().equals(day) ? start.toPlainTime().toString({ smallestUnit: "minute" }) : null,
+    endTime: end.toPlainTime().toString({ smallestUnit: "minute" }),
+    endDay: endDate.equals(day) ? null : dayNumber(endDate),
+  };
+}
+
+export function reportOrderTime(timing: ReportTiming | null, reportDay: number) {
+  const clock = timing?.startTime ?? timing?.endTime;
+  if (!clock || !timing) return Number.MAX_SAFE_INTEGER;
+  const day = timing.startTime ? reportDay : timing.endDay ?? reportDay;
+  const [hours, minutes] = clock.split(":").map(Number);
+  return (day - reportDay) * 1440 + hours * 60 + minutes;
 }
 
 export function readReportFields(form: FormData): ReportFields {
@@ -50,7 +82,7 @@ export function readReportFields(form: FormData): ReportFields {
   };
 }
 
-export function validateReport(fields: ReportFields): { report: ReportContent } | { error: string } {
+export function validateReport(fields: ReportFields, day: CalendarDay): { report: ReportContent } | { error: string } {
   const { title, note } = fields;
   if (!title || title.length > eventLimits.title || /[\x00-\x1f\x7f]/.test(title)) {
     return { error: `Enter an activity of up to ${eventLimits.title} characters on one line.` };
@@ -61,7 +93,21 @@ export function validateReport(fields: ReportFields): { report: ReportContent } 
     || note.length > reportNoteLimit || note.includes("\0")) {
     return { error: "Choose a listed mood, a whole spoon value from −12 to +12, or leave those fields blank. Notes can be up to 2,000 characters." };
   }
-  return { report: { title, note, mood, spoons } };
+  const { startTime, endTime, lastDate } = fields;
+  const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if ((startTime && !clock.test(startTime)) || (endTime && !clock.test(endTime))) {
+    return { error: "Enter a valid start or end time." };
+  }
+  const endDate = endTime && lastDate ? parseCalendarDay(lastDate) : day;
+  if (!endDate || endDate.toString() < day.toString()) {
+    return { error: "Choose an end date on or after the report date." };
+  }
+  const sameDay = endDate.equals(day);
+  if (sameDay && startTime && endTime && endTime < startTime) {
+    return { error: "Choose an end time at or after the start time, or set a later end date." };
+  }
+  const timing = { startTime: startTime || null, endTime: endTime || null, endDay: sameDay ? null : dayNumber(endDate) };
+  return { report: { title, note, mood, spoons, timing } };
 }
 
 export function retroactiveEvent(

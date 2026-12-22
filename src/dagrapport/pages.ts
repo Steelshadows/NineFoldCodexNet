@@ -1,12 +1,14 @@
 import { agendaClock, agendaTime, calendarDayWindow } from "../calendar/agenda";
-import { dateForLabel, dayNumber, earliestDay, parseCalendarDay, type CalendarDay } from "../calendar/dates";
+import { dateForLabel, dayNumber, earliestDay, fromDayNumber, parseCalendarDay, type CalendarDay } from "../calendar/dates";
 import { eventLimits, type EventSummary } from "../calendar/events";
 import { calendarUrl } from "../calendar/pages";
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
 import { spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "../spoon-planner/fields";
 import { plannerUrl } from "../spoon-planner/pages";
-import { actualMoods, reportNoteLimit, type ReportEntry, type ReportFields } from "./fields";
+import {
+  actualMoods, appointmentTiming, reportNoteLimit, reportOrderTime, type ReportEntry, type ReportFields, type ReportTiming,
+} from "./fields";
 import { reportPath, reportUrl } from "./paths";
 
 export interface ReportView {
@@ -23,6 +25,7 @@ export interface ReportIssue {
 }
 
 const dateLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "full" });
+const shortDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 const notices = new Map([
   ["saved", "Report entry saved."],
   ["scheduled", "Report entry and Calendar appointment saved."],
@@ -43,6 +46,17 @@ function reportDate(day: CalendarDay) {
   return `<time datetime="${day}">${escape(dateLabel.format(dateForLabel(dayNumber(day))))}</time>`;
 }
 
+function reportTimes(day: CalendarDay, timing: ReportTiming | null, useAppointment: boolean) {
+  if (!timing?.startTime && !timing?.endTime) return "";
+  const { startTime, endTime, endDay } = timing;
+  const start = startTime ? `<time datetime="${day}T${escape(startTime)}">${escape(startTime)}</time>` : "";
+  const endDate = endDay === null ? day : fromDayNumber(endDay);
+  const end = endTime ? `<time datetime="${endDate}T${escape(endTime)}">${escape(endTime)}</time>${endDay === null
+    ? "" : ` on ${escape(shortDate.format(dateForLabel(endDay)))}`}` : "";
+  const times = start && end ? `${start}–${end}` : start ? `Starts at ${start}` : `Ends at ${end}`;
+  return `<p class="report-time">${useAppointment ? "<strong>Appointment time</strong> " : ""}${times}</p>`;
+}
+
 export function reportDayPage(
   context: ModuleRequest, view: ReportView, entries: ReportEntry[], appointments: EventSummary[],
   plans: ReadonlyMap<string, Pick<SpoonPlan, "spoons">>,
@@ -54,8 +68,14 @@ export function reportDayPage(
   const measured = entries.flatMap((entry) => entry.spoons === null ? [] : [entry.spoons]);
   const expenditure = measured.reduce((total, spoons) => total + Math.max(0, spoons), 0);
   const recovery = measured.reduce((total, spoons) => total + Math.min(0, spoons), 0);
-  const rows = entries.map((entry) => {
+  const ordinal = dayNumber(day);
+  // The store returns newest first. Stable sorting keeps that order for equal times.
+  const ordered = entries.map((entry) => {
     const appointment = entry.eventId ? byId.get(entry.eventId) : undefined;
+    const timing = entry.timing ?? appointmentTiming(appointment, day, view.zone);
+    return { entry, appointment, timing, order: reportOrderTime(timing, ordinal) };
+  }).sort((a, b) => a.order - b.order);
+  const rows = ordered.map(({ entry, appointment, timing }) => {
     const estimate = appointment ? plans.get(appointment.id) : undefined;
     const mood = actualMoods.find(({ value }) => value === entry.mood)?.label;
     const actual = entry.spoons === null ? mood : [spoonLabel(entry.spoons), mood].filter(Boolean).join(" · ");
@@ -66,6 +86,7 @@ export function reportDayPage(
         <h3>${escape(entry.title)}</h3>
         <a class="secondary-link" href="${escape(reportUrl(day, { entry: entry.id }))}" aria-label="Edit ${escape(entry.title)}">Edit</a>
       </header>
+      ${reportTimes(day, timing, entry.timing === null)}
       ${actual ? `<p><strong>Actual</strong> ${escape(actual)}</p>` : ""}
       ${estimate ? `<p><strong>Planned</strong> ${spoonLabel(estimate.spoons)}</p>` : ""}
       ${entry.note ? `<p class="calendar-source-description">${escape(entry.note)}</p>` : ""}
@@ -131,23 +152,22 @@ export function reportEditor(
           ${options}
           ${view.calendar ? `<option value="new"${selected === "new" ? " selected" : ""}>Create a past Calendar appointment</option>` : ""}
         </select>` : ""}
-      ${view.calendar ? `
-        <fieldset class="report-appointment-fields">
-          <legend>Appointment timing</legend>
-          <p>Leave both times blank for an all-day appointment. Times use ${escape(zone)}.</p>
+        <fieldset class="report-timing-fields">
+          <legend>Activity timing</legend>
           <div class="calendar-editor-dates">
             <div>
-              <label for="report-start-time">Start time</label>
+              <label for="report-start-time">Start time <small>(optional)</small></label>
               <input id="report-start-time" type="time" name="start-time" value="${escape(fields.startTime.slice(0, 5))}">
             </div>
             <div>
-              <label for="report-end-time">End time</label>
+              <label for="report-end-time">End time <small>(optional)</small></label>
               <input id="report-end-time" type="time" name="end-time" value="${escape(fields.endTime.slice(0, 5))}">
             </div>
           </div>
-          <label for="report-last-date">End date</label>
+          <label for="report-last-date">End date <small>(optional)</small></label>
           <input id="report-last-date" type="date" name="last-date" value="${escape(fields.lastDate.slice(0, 10))}">
-        </fieldset>` : ""}
+          ${view.calendar ? `<p class="report-calendar-timing">For a timed Calendar appointment, enter both times in ${escape(zone)}. Leave both blank for all day.</p>` : ""}
+        </fieldset>
       <div class="calendar-editor-dates">
         <div>
           <label for="report-mood">Actual mood <small>(optional)</small></label>

@@ -1,7 +1,7 @@
 import type { Session } from "../auth";
 import { prepareCalendarEvent, type CalendarEvent, type EventInput } from "../calendar/events";
 import { calendarKey } from "../calendar/paths";
-import type { ReportContent, ReportEntry } from "./fields";
+import type { ReportContent, ReportEntry, ReportTiming } from "./fields";
 import { reportKey } from "./paths";
 
 export type ReportLink =
@@ -9,19 +9,25 @@ export type ReportLink =
   | { kind: "appointment"; event: CalendarEvent }
   | { kind: "new"; id: string; event: EventInput };
 
-const columns = "id, report_day AS day, title, mood, spoons, note, event_id AS eventId, revision";
+type ReportRow = Omit<ReportEntry, "timing"> & { timing: string | null };
+const columns = "id, report_day AS day, title, mood, spoons, note, event_id AS eventId, revision, timing";
+
+function decodeReport(row: ReportRow): ReportEntry {
+  return { ...row, timing: row.timing === null ? null : JSON.parse(row.timing) as ReportTiming };
+}
 
 export async function listReports(db: D1Database, owner: string, day: number) {
   const rows = await db.prepare(`
     SELECT ${columns} FROM daily_reports
-    WHERE owner_id = ? AND report_day = ? ORDER BY created_at, id
-  `).bind(owner, day).all<ReportEntry>();
-  return rows.results;
+    WHERE owner_id = ? AND report_day = ? ORDER BY created_at DESC, rowid DESC
+  `).bind(owner, day).all<ReportRow>();
+  return rows.results.map(decodeReport);
 }
 
-export function getReport(db: D1Database, owner: string, id: string) {
-  return db.prepare(`SELECT ${columns} FROM daily_reports WHERE owner_id = ? AND id = ?`)
-    .bind(owner, id).first<ReportEntry>();
+export async function getReport(db: D1Database, owner: string, id: string) {
+  const row = await db.prepare(`SELECT ${columns} FROM daily_reports WHERE owner_id = ? AND id = ?`)
+    .bind(owner, id).first<ReportRow>();
+  return row ? decodeReport(row) : null;
 }
 
 export function reportForAppointment(db: D1Database, owner: string, day: number, event: string) {
@@ -75,16 +81,16 @@ export async function saveReport(
 ) {
   const owner = session.userId;
   const eventId = link.kind === "appointment" ? link.event.id : link.id;
-  const details = [content.title, content.mood, content.spoons, content.note, eventId];
+  const details = [content.title, content.mood, content.spoons, content.note, eventId, JSON.stringify(content.timing)];
   const linkCheck = linkConditions(owner, link);
   const access = [session.sessionHash, owner, ...linkCheck.values];
   const allowed = `${activeReporter} ${linkCheck.sql}`;
   const write = version === null ? db.prepare(`
-    INSERT INTO daily_reports (owner_id, id, report_day, title, mood, spoons, note, event_id, created_at)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, unixepoch() WHERE ${allowed}
+    INSERT INTO daily_reports (owner_id, id, report_day, title, mood, spoons, note, event_id, timing, created_at)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch() WHERE ${allowed}
     ON CONFLICT(owner_id, id) DO NOTHING
   `).bind(owner, id, day, ...details, ...access) : db.prepare(`
-    UPDATE daily_reports SET title = ?, mood = ?, spoons = ?, note = ?, event_id = ?, revision = revision + 1
+    UPDATE daily_reports SET title = ?, mood = ?, spoons = ?, note = ?, event_id = ?, timing = ?, revision = revision + 1
     WHERE owner_id = ? AND id = ? AND revision = ? AND ${allowed}
   `).bind(...details, owner, id, version, ...access);
 

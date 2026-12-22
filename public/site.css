@@ -350,10 +350,11 @@ h2 + .app-actions { margin-top: .75rem; }
 .report-entries { list-style: none; padding: 0; margin: 0; }
 .report-card .report-heading { margin-bottom: .35rem; }
 .report-card p { margin: .35rem 0; }
-.report-appointment-fields { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; padding: .35rem .75rem .45rem; margin: 0 0 1rem; }
-.report-appointment-fields legend { font-weight: 650; }
-.report-appointment-fields p { margin: .25rem 0 .65rem; }
-.report-form:not(:has(#report-appointment option[value="new"]:checked)) .report-appointment-fields { display: none; }
+.report-time { font-variant-numeric: tabular-nums; }
+.report-timing-fields { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; padding: .35rem .75rem .45rem; margin: 0 0 1rem; }
+.report-timing-fields legend { font-weight: 650; }
+.report-timing-fields p { margin: .25rem 0 .65rem; }
+.report-form:not(:has(#report-appointment option[value="new"]:checked)) .report-calendar-timing { display: none; }
 .spoon-appointment-title { overflow-wrap: anywhere; margin-bottom: .45rem; }
 .spoon-plan-form > p:first-child { margin-top: 0; }
 .spoon-plan-form label > small { color: var(--muted); font-weight: 400; }
