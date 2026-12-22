@@ -109,12 +109,13 @@ export function sharedSpoonPlan(
 
 export function spoonPlanEditor(
   context: ModuleRequest, zone: string, day: CalendarDay, event: EventSummary, plan: SpoonPlan,
-  error?: { message: string; status: number },
+  { error, reportLink }: { error?: { message: string; status: number }; reportLink?: string } = {},
 ) {
   const back = escape(plannerUrl(day));
   return plannerPage(context, zone, `
     <a class="back-link" href="${back}">← Spoon Planner</a>
     ${appointmentHeading(zone, day, event)}
+    ${reportLink ? `<div class="app-actions spoon-report-link"><a class="action" href="${escape(reportLink)}">Log in Dagrapport</a></div>` : ""}
     <form class="panel spoon-plan-form" method="post" action="${escape(plannerUrl(day, { event: event.id }))}">
       ${error ? `<p class="form-error" role="alert">${escape(error.message)}</p>` : ""}
       <input type="hidden" name="revision" value="${plan.revision}">

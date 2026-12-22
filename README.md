@@ -28,6 +28,10 @@ Use **Source calendar** to filter the month and day views. Choose **Remove event
 
 Grant **Spoon Planner** under **Administration → Manage app access**. Open it from the **App store** or a Home shortcut. Scroll through appointment days, then open an appointment to save your anticipatory mood, planned spoon value, and optional note. Positive spoon values are expenditure and negative values are recovery. [Spoon Planner](docs/spoon-planner.md)
 
+## Use Dagrapport
+
+Grant **Dagrapport** under **Administration → Manage app access**. Log actual mood, spoon values, and notes by day. Entries can link to existing appointments or create a past event in Calendar. Spoon Planner estimates are stored in their own records. [Dagrapport](docs/dagrapport.md)
+
 ## Use Lists
 
 Grant **Lists** under **Administration → Manage app access**. Create a checklist, a priority list, or both, and share it with another account by its Account ID. Editors can import one item per line, check off items, and use the priority and shuffle controls enabled for the list. [Lists](docs/lists.md)
@@ -72,6 +76,6 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
    ```
 
 4. For a new installation, generate the production setup code with `npm run owner:setup -- --remote`. On the final hostname, open `/setup`, enroll the owner's passkey, and sign in. Add a backup passkey on a separate device or hardware security key before relying on the account.
-5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan. Migration `0011_monument_square.sql` adds Monument Square storage. Migration `0012_lists.sql` adds Lists storage and editor access. Grant the apps to the accounts that should use them.
+5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan. Migration `0011_monument_square.sql` adds Monument Square storage. Migration `0012_lists.sql` adds Lists storage and editor access. Migration `0013_daily_reports.sql` adds Dagrapport storage. Grant the apps to the accounts that should use them.
 
 Email delivery, recovery, and account suspension controls are later milestones. The owner setup command closes after successful enrollment. Keep access to the Cloudflare deployment account and both passkeys for recovery.

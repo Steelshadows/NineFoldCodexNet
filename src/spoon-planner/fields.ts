@@ -12,7 +12,7 @@ export const moods = [
   { value: "low", label: "Low" },
 ] as const;
 
-type Mood = (typeof moods)[number]["value"];
+export type Mood = (typeof moods)[number]["value"];
 
 export interface SpoonPlan {
   mood: Mood | null;
@@ -23,19 +23,23 @@ export interface SpoonPlan {
 
 export const emptyPlan: SpoonPlan = { mood: null, spoons: 0, note: "", revision: 0 };
 
+export function parseSpoonValue(value: unknown) {
+  if (typeof value !== "string" || !/^-?\d{1,2}$/.test(value)) return null;
+  const spoons = Number(value);
+  return spoons >= spoonMinimum && spoons <= spoonMaximum ? spoons : null;
+}
+
 export function parseSpoonPlan(form: FormData): SpoonPlan | null {
   const mood = form.get("mood");
   const label = moods.find(({ value }) => value === mood);
-  const number = form.get("spoons");
+  const spoons = parseSpoonValue(form.get("spoons"));
   const note = form.get("note");
   const version = form.get("revision");
-  if ((!label && mood !== "") || typeof number !== "string" || !/^-?\d{1,2}$/.test(number)
+  if ((!label && mood !== "") || spoons === null
     || typeof note !== "string" || typeof version !== "string" || !/^\d+$/.test(version)) return null;
-  const spoons = Number(number);
   const revision = Number(version);
   const text = note.trim();
-  if (spoons < spoonMinimum || spoons > spoonMaximum || !Number.isSafeInteger(revision)
-    || text.length > planNoteLength || text.includes("\0")) return null;
+  if (!Number.isSafeInteger(revision) || text.length > planNoteLength || text.includes("\0")) return null;
   return { mood: label?.value ?? null, spoons, note: text, revision };
 }
 

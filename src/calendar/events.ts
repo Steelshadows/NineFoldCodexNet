@@ -110,12 +110,18 @@ function eventValues(event: EventInput) {
   return [event.title, event.location, event.notes, event.startDay, event.endDay, event.startAt, event.endAt, event.timeZone];
 }
 
-export async function createCalendarEvent(db: D1Database, owner: string, id: string, event: EventInput) {
-  const result = await db.prepare(`
+export function prepareCalendarEvent(
+  db: D1Database, owner: string, id: string, event: EventInput, afterSuccessfulWrite = false,
+) {
+  return db.prepare(`
     INSERT INTO calendar_events (owner_id, id, title, location, notes, start_day, end_day, start_at, end_at, time_zone)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(owner_id, id) DO NOTHING
-  `).bind(owner, id, ...eventValues(event)).run();
+    ${afterSuccessfulWrite ? "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1"
+      : "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_id, id) DO NOTHING"}
+  `).bind(owner, id, ...eventValues(event));
+}
+
+export async function createCalendarEvent(db: D1Database, owner: string, id: string, event: EventInput) {
+  const result = await prepareCalendarEvent(db, owner, id, event).run();
   return result.meta.changes === 1;
 }
 

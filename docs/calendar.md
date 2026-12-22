@@ -69,7 +69,7 @@ Import requests read Google calendar lists page by page and up to 20 events at a
 | Earlier idea | Proposed NineFold app |
 | --- | --- |
 | Lepel planner | **Spoon Planner** gives each account a read-only appointment agenda with a saved mood, spoon value, and note per appointment. [Spoon Planner](spoon-planner.md) |
-| Lepel tracker | **Spoon Tracker** records actual costs or gains and unplanned events. A tracker entry can link to a Calendar event for a planned-versus-actual comparison. |
+| Lepel tracker | **Dagrapport** records actual costs or gains and unplanned activities. An entry can link to a Calendar appointment for a planned-versus-actual comparison. [Dagrapport](dagrapport.md) |
 | Lepel-la dashboard | **Energy Reports** shows day, week, month, and three-month comparisons. Export and opt-in pattern insights can follow. |
 | Heimdall | **Questionnaire Builder** creates question types, defines scoring, and manages invitations and results. |
 | Hermes | **Questionnaire Runner** lets a person complete a questionnaire one question at a time on phone or desktop. |

@@ -1,6 +1,8 @@
 import type { Env, Role, Session } from "./auth";
 import { handleCalendar, readSharedCalendar } from "./calendar";
 import { calendarKey, clearCalendarPath, googleCallbackPath, googleImportPath } from "./calendar/paths";
+import { handleDagrapport } from "./dagrapport";
+import { reportKey } from "./dagrapport/paths";
 import { handleLists } from "./lists";
 import { listsKey } from "./lists/model";
 import { handleMonumentSquare } from "./monument-square";
@@ -62,6 +64,12 @@ export const modules: readonly FeatureModule[] = [
       scope: "appointment summaries, anticipated moods, spoon estimates, and plan notes",
       open: readSharedSpoonPlanner,
     },
+  },
+  {
+    key: reportKey,
+    title: "Dagrapport",
+    description: "Record how your day went and link entries to appointments.",
+    handle: handleDagrapport,
   },
   {
     key: listsKey,

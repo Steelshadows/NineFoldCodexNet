@@ -333,6 +333,27 @@ h2 + .app-actions { margin-top: .75rem; }
 .spoon-day > h2 { font-size: clamp(1.05rem, 3.8vw, 1.3rem); overflow-wrap: anywhere; }
 .spoon-plan-summary { margin-top: .25rem; font-weight: 650; }
 .spoon-more:empty, .spoon-load-status:empty { display: none; }
+.spoon-report-link { margin-bottom: 1rem; }
+.daily-report { max-width: 46rem; margin-inline: auto; overflow-wrap: anywhere; }
+.report-heading, .report-date-form { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; }
+.report-heading { margin-bottom: 1rem; }
+.report-heading h1 { margin: 0; }
+.report-heading > .secondary-link { display: inline-flex; align-items: center; min-height: 44px; }
+.report-day-nav { margin-block: .4rem .65rem; }
+.report-date-form { justify-content: flex-start; align-items: end; }
+.report-date-form > div { flex: 0 1 14rem; min-width: 0; }
+.report-date-form input { margin-bottom: 0; }
+.report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .65rem; margin: .85rem 0 0; }
+.report-totals > div { padding: .5rem .7rem; border-radius: .6rem; background: var(--canvas); }
+.report-totals dt { color: var(--muted); font-size: .85rem; }
+.report-totals dd { margin: .2rem 0 0; font-weight: 650; }
+.report-entries { list-style: none; padding: 0; margin: 0; }
+.report-card .report-heading { margin-bottom: .35rem; }
+.report-card p { margin: .35rem 0; }
+.report-appointment-fields { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; padding: .35rem .75rem .45rem; margin: 0 0 1rem; }
+.report-appointment-fields legend { font-weight: 650; }
+.report-appointment-fields p { margin: .25rem 0 .65rem; }
+.report-form:not(:has(#report-appointment option[value="new"]:checked)) .report-appointment-fields { display: none; }
 .spoon-appointment-title { overflow-wrap: anywhere; margin-bottom: .45rem; }
 .spoon-plan-form > p:first-child { margin-top: 0; }
 .spoon-plan-form label > small { color: var(--muted); font-weight: 400; }

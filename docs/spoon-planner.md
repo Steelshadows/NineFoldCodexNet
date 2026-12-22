@@ -8,4 +8,6 @@ Spoon Planner grants read-only access to the account's own Calendar appointments
 
 The planner saves the mood, spoon value, optional 400-character note, and edit revision. A stale save receives a conflict response so an earlier edit cannot overwrite a newer one. Native and imported appointments use the same local-day rules as Calendar, including all-day ranges.
 
+With Dagrapport access, choose **Log in Dagrapport** on an appointment to record its actual mood, spoon value, and notes in a separate report entry. [Dagrapport](dagrapport.md)
+
 Apply the migrations with `npm run db:local` for development or `npx wrangler d1 migrations apply DB --remote` before deployment. See the [application commands](../README.md#run-locally).

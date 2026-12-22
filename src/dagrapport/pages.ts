@@ -1,0 +1,194 @@
+import { agendaClock, agendaTime, calendarDayWindow } from "../calendar/agenda";
+import { dateForLabel, dayNumber, earliestDay, parseCalendarDay, type CalendarDay } from "../calendar/dates";
+import { eventLimits, type EventSummary } from "../calendar/events";
+import { calendarUrl } from "../calendar/pages";
+import type { ModuleRequest } from "../modules";
+import { escape, page } from "../pages";
+import { spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "../spoon-planner/fields";
+import { plannerUrl } from "../spoon-planner/pages";
+import { actualMoods, reportNoteLimit, type ReportEntry, type ReportFields } from "./fields";
+import { reportPath, reportUrl } from "./paths";
+
+export interface ReportView {
+  day: CalendarDay;
+  today: CalendarDay;
+  zone: string;
+  calendar: boolean;
+  planner: boolean;
+}
+
+export interface ReportIssue {
+  message: string;
+  status: number;
+}
+
+const dateLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "full" });
+const notices = new Map([
+  ["saved", "Report entry saved."],
+  ["scheduled", "Report entry and Calendar appointment saved."],
+  ["removed", "Report entry removed."],
+]);
+
+function frame(context: ModuleRequest, view: ReportView, title: string, contents: string, issue?: ReportIssue) {
+  const notice = notices.get(new URL(context.request.url).searchParams.get("result") ?? "");
+  const feedback = issue ? `<p class="form-error" role="alert">${escape(issue.message)}</p>`
+    : notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : "";
+  return page(title, `
+    <div class="daily-report"${issue ? "" : ` data-calendar-time-zone="${escape(view.zone)}"`}>
+      ${feedback}${contents}
+    </div>`, { session: context.session, appearance: context.appearance, path: reportPath, status: issue?.status });
+}
+
+function reportDate(day: CalendarDay) {
+  return `<time datetime="${day}">${escape(dateLabel.format(dateForLabel(dayNumber(day))))}</time>`;
+}
+
+export function reportDayPage(
+  context: ModuleRequest, view: ReportView, entries: ReportEntry[], appointments: EventSummary[],
+  plans: ReadonlyMap<string, Pick<SpoonPlan, "spoons">>,
+) {
+  const { day, today } = view;
+  const previous = parseCalendarDay(day.subtract({ days: 1 }).toString());
+  const next = day.toString() < today.toString() ? day.add({ days: 1 }) : null;
+  const byId = new Map(appointments.map((event) => [event.id, event]));
+  const measured = entries.flatMap((entry) => entry.spoons === null ? [] : [entry.spoons]);
+  const expenditure = measured.reduce((total, spoons) => total + Math.max(0, spoons), 0);
+  const recovery = measured.reduce((total, spoons) => total + Math.min(0, spoons), 0);
+  const rows = entries.map((entry) => {
+    const appointment = entry.eventId ? byId.get(entry.eventId) : undefined;
+    const estimate = appointment ? plans.get(appointment.id) : undefined;
+    const mood = actualMoods.find(({ value }) => value === entry.mood)?.label;
+    const actual = entry.spoons === null ? mood : [spoonLabel(entry.spoons), mood].filter(Boolean).join(" · ");
+    const link = appointment && (view.calendar
+      ? calendarUrl(day, { event: appointment.id }) : plannerUrl(day, { event: appointment.id }));
+    return `<li class="panel report-card">
+      <header class="report-heading">
+        <h3>${escape(entry.title)}</h3>
+        <a class="secondary-link" href="${escape(reportUrl(day, { entry: entry.id }))}" aria-label="Edit ${escape(entry.title)}">Edit</a>
+      </header>
+      ${actual ? `<p><strong>Actual</strong> ${escape(actual)}</p>` : ""}
+      ${estimate ? `<p><strong>Planned</strong> ${spoonLabel(estimate.spoons)}</p>` : ""}
+      ${entry.note ? `<p class="calendar-source-description">${escape(entry.note)}</p>` : ""}
+      ${link && appointment ? `<a href="${escape(link)}">Appointment · ${escape(appointment.title)}</a>`
+        : entry.eventId ? '<small class="calendar-zone">Linked appointment unavailable for this day.</small>' : ""}
+    </li>`;
+  }).join("");
+  return frame(context, view, "Dagrapport", `
+    <header class="report-heading">
+      <h1>Dagrapport</h1>
+      <a class="action" href="${escape(reportUrl(day, { add: true }))}">Log activity</a>
+    </header>
+    <section class="panel">
+      <h2>${reportDate(day)}</h2>
+      <nav class="app-actions report-day-nav" aria-label="Report dates">
+        ${previous ? `<a class="secondary-link" href="${escape(reportUrl(previous))}">Previous day</a>` : ""}
+        ${next ? `<a class="secondary-link" href="${escape(reportUrl(next))}">Next day</a>
+          <a class="secondary-link" href="${escape(reportUrl(today))}">Today</a>` : ""}
+      </nav>
+      <form class="report-date-form" method="get" action="${reportPath}">
+        <div>
+          <label for="report-day">Report date</label>
+          <input id="report-day" type="date" name="day" min="${earliestDay}" max="${today}" value="${day}" required>
+        </div>
+        <button type="submit" class="secondary">Go to date</button>
+      </form>
+      ${measured.length ? `<dl class="report-totals" aria-label="Actual spoons for this day">
+        <div><dt>Expenditure</dt><dd>${spoonLabel(expenditure)}</dd></div>
+        <div><dt>Recovery</dt><dd>${spoonLabel(recovery)}</dd></div>
+      </dl>` : ""}
+    </section>
+    ${rows ? `<ul class="report-entries" aria-label="Logged activities">${rows}</ul>` : "<p>No activities logged for this day.</p>"}`);
+}
+
+export function reportEditor(
+  context: ModuleRequest, view: ReportView, id: string, fields: ReportFields, appointments: EventSummary[],
+  entry?: ReportEntry, issue?: ReportIssue,
+) {
+  const { day, zone } = view;
+  const action = reportUrl(day, entry ? { entry: id } : { add: true });
+  const retainLink = entry?.eventId && !appointments.some((event) => event.id === entry.eventId);
+  const selected = retainLink && fields.appointment === entry.eventId ? "keep" : fields.appointment;
+  const window = calendarDayWindow(day, zone);
+  const clock = appointments.length ? agendaClock(zone) : null;
+  const heading = entry ? "Edit activity" : "Log activity";
+  const options = appointments.map((event) => `<option value="${escape(event.id)}"${selected === event.id ? " selected" : ""}>
+    ${escape(event.title)} · ${escape(agendaTime(event, window, clock!))}
+  </option>`).join("");
+  return frame(context, view, heading, `
+    <a class="back-link" href="${escape(reportUrl(day))}">← Dagrapport</a>
+    <h1>${heading}</h1>
+    <p>${reportDate(day)}</p>
+    <form class="panel report-form" method="post" action="${escape(action)}">
+      ${entry ? `<input type="hidden" name="revision" value="${entry.revision}">` : `<input type="hidden" name="id" value="${escape(id)}">`}
+      <label for="report-title">Activity</label>
+      <input id="report-title" name="title" type="text" maxlength="${eventLimits.title}"
+        value="${escape(fields.title.slice(0, eventLimits.title))}"${appointments.length ? ' placeholder="Defaults to the selected appointment title"' : " required"}>
+      ${view.calendar || view.planner || retainLink ? `
+        <label for="report-appointment">Calendar appointment <small>(optional)</small></label>
+        <select id="report-appointment" name="appointment">
+          <option value="">No appointment</option>
+          ${retainLink ? `<option value="keep"${selected === "keep" ? " selected" : ""}>Keep original appointment link</option>` : ""}
+          ${options}
+          ${view.calendar ? `<option value="new"${selected === "new" ? " selected" : ""}>Create a past Calendar appointment</option>` : ""}
+        </select>` : ""}
+      ${view.calendar ? `
+        <fieldset class="report-appointment-fields">
+          <legend>Appointment timing</legend>
+          <p>Leave both times blank for an all-day appointment. Times use ${escape(zone)}.</p>
+          <div class="calendar-editor-dates">
+            <div>
+              <label for="report-start-time">Start time</label>
+              <input id="report-start-time" type="time" name="start-time" value="${escape(fields.startTime.slice(0, 5))}">
+            </div>
+            <div>
+              <label for="report-end-time">End time</label>
+              <input id="report-end-time" type="time" name="end-time" value="${escape(fields.endTime.slice(0, 5))}">
+            </div>
+          </div>
+          <label for="report-last-date">End date</label>
+          <input id="report-last-date" type="date" name="last-date" value="${escape(fields.lastDate.slice(0, 10))}">
+        </fieldset>` : ""}
+      <div class="calendar-editor-dates">
+        <div>
+          <label for="report-mood">Actual mood <small>(optional)</small></label>
+          <select id="report-mood" name="mood">
+            <option value="">Not set</option>
+            ${actualMoods.map(({ value, label }) => `<option value="${value}"${fields.mood === value ? " selected" : ""}>${escape(label)}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label for="report-spoons">Actual spoons <small>(optional)</small></label>
+          <input id="report-spoons" name="spoons" type="number" step="1" min="${spoonMinimum}" max="${spoonMaximum}"
+            value="${escape(fields.spoons.slice(0, 4))}" aria-describedby="report-scale">
+          <p class="calendar-zone" id="report-scale">−12 recovery to +12 expenditure</p>
+        </div>
+      </div>
+      <label for="report-note">What happened? <small>(optional)</small></label>
+      <textarea id="report-note" name="note" rows="4" maxlength="${reportNoteLimit}">${escape(fields.note.slice(0, reportNoteLimit))}</textarea>
+      <div class="app-actions">
+        <button type="submit" name="action" value="save">Save activity</button>
+        <a class="secondary-link" href="${escape(reportUrl(day))}">Cancel</a>
+        ${entry ? `<a class="secondary-link calendar-remove" href="${escape(action)}&amp;remove=1">Remove entry</a>` : ""}
+      </div>
+    </form>`, issue);
+}
+
+export function removeReportPage(context: ModuleRequest, view: ReportView, entry: ReportEntry, issue?: ReportIssue) {
+  const url = escape(reportUrl(view.day, { entry: entry.id }));
+  return frame(context, view, "Remove report entry", `
+    <a class="back-link" href="${url}">← Activity</a>
+    <h1>Remove entry</h1>
+    <form class="panel" method="post" action="${url}&amp;remove=1">
+      <p>Remove <strong>${escape(entry.title)}</strong> from Dagrapport?</p>
+      <input type="hidden" name="revision" value="${entry.revision}">
+      <div class="app-actions">
+        <button type="submit" name="action" value="remove" class="calendar-remove-button">Remove entry</button>
+        <a class="secondary-link" href="${url}">Cancel</a>
+      </div>
+    </form>`, issue);
+}
+
+export function reportProblem(context: ModuleRequest, view: ReportView, issue: ReportIssue) {
+  return frame(context, view, "Dagrapport", `<a class="back-link" href="${escape(reportUrl(view.day))}">← Dagrapport</a>
+    <h1>Dagrapport</h1>`, issue);
+}

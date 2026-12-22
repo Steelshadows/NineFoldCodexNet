@@ -1,9 +1,11 @@
+import { accountAppGrants } from "../app-access";
 import { calendarDayWindow, eventOccursOnDay, eventsOnDay } from "../calendar/agenda";
 import {
   calendarTimeZone, dayNumber, earliestDay, fromDayNumber, localDateTime, parseCalendarDay, todayIn, type CalendarDay,
 } from "../calendar/dates";
 import { adjacentEventDay, getCalendarEvent, listCalendarEvents } from "../calendar/events";
 import { listCalendarSeries } from "../calendar/series-store";
+import { reportKey, reportUrl } from "../dagrapport/paths";
 import type { ModuleRequest } from "../modules";
 import { redirect } from "../pages";
 import type { SharedAppView } from "../sharing/paths";
@@ -27,20 +29,21 @@ async function openAppointment(context: ModuleRequest, zone: string, day: Calend
   if (shared || request.method === "GET") {
     const plan = await getSpoonPlan(db, ownerId, event.id);
     if (shared) return sharedSpoonPlan(context, zone, day, event, plan, shared);
-    return spoonPlanEditor(context, zone, day, event, plan ?? emptyPlan);
+    const canReport = day.toString() <= todayIn(zone).toString() && (await accountAppGrants(db, session.userId)).has(reportKey);
+    return spoonPlanEditor(context, zone, day, event, plan ?? emptyPlan, {
+      reportLink: canReport ? reportUrl(day, { add: true, event: event.id }) : undefined,
+    });
   }
   const plan = parseSpoonPlan(await request.formData());
   if (!plan) {
     const saved = await getSpoonPlan(db, session.userId, event.id);
     return spoonPlanEditor(context, zone, day, event, saved ?? emptyPlan, {
-      message: "Use a listed mood, a whole spoon value from −12 to +12, and a note of 400 characters or fewer.",
-      status: 400,
+      error: { message: "Use a listed mood, a whole spoon value from −12 to +12, and a note of 400 characters or fewer.", status: 400 },
     });
   }
   if (!await saveSpoonPlan(db, session, event, plan)) {
     return spoonPlanEditor(context, zone, day, event, plan, {
-      message: "The appointment or plan changed. Go back and open the appointment again before saving.",
-      status: 409,
+      error: { message: "The appointment or plan changed. Go back and open the appointment again before saving.", status: 409 },
     });
   }
   return redirect(plannerUrl(day, { saved: true }));

@@ -1,0 +1,11 @@
+# Dagrapport
+
+Grant **Dagrapport** in **Administration → Manage app access**, then launch it from the App Store or Home. Choose a day and use **Log activity** to save an activity with any mood, actual spoon value, or notes you want to record. Positive values are expenditure and negative values are recovery. The day shows totals for saved values.
+
+- Use **Calendar appointment** to link to an appointment on the report date. Existing native, imported, and recurring appointments are available with Calendar or Spoon Planner access. A link identifies the individual occurrence of a recurring event.
+- With both Spoon Planner and Dagrapport access, open an appointment in Spoon Planner and choose **Log in Dagrapport**. Dagrapport preselects the appointment or opens its existing entry for that day. A saved Spoon Planner estimate appears beside the actual value while that appointment remains available.
+- With Calendar access, choose **Create a past Calendar appointment** for an unplanned activity. Enter both times for a timed appointment or leave them blank for an all-day appointment. The report date supplies the start date. Calendar saves the title and timing. The activity’s mood, spoon value, and note belong to Dagrapport.
+
+Dagrapport stores each entry in its own D1 record. You can edit or remove the entry and change its appointment link. When you remove the linked appointment from Calendar, the report entry stays available with its saved title and details. A report can also stand on its own without a link.
+
+Apply the Dagrapport migration with `npm run db:local` for development or `npx wrangler d1 migrations apply DB --remote` before deployment. [Application commands](../README.md#run-locally)
