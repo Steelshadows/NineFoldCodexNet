@@ -1,4 +1,5 @@
 import { configureHomeGroups, groupApps } from "./home-groups-browser";
+import { configureLists } from "./lists/browser";
 import { configureSpoonPlanner } from "./spoon-planner/browser";
 
 const menu = document.querySelector<HTMLDetailsElement>(".folding-menu");
@@ -48,6 +49,7 @@ if (calendarView) {
 }
 
 configureSpoonPlanner();
+configureLists();
 
 const importStep = document.querySelector<HTMLFormElement>("form[data-google-import-advance]");
 if (importStep) {

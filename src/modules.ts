@@ -1,6 +1,8 @@
 import type { Env, Role, Session } from "./auth";
 import { handleCalendar, readSharedCalendar } from "./calendar";
 import { calendarKey, clearCalendarPath, googleCallbackPath, googleImportPath } from "./calendar/paths";
+import { handleLists } from "./lists";
+import { listsKey } from "./lists/model";
 import { handleMonumentSquare } from "./monument-square";
 import { api as squareApi, key as squareKey } from "./monument-square/model";
 import type { Appearance } from "./preferences";
@@ -60,6 +62,12 @@ export const modules: readonly FeatureModule[] = [
       scope: "appointment summaries, anticipated moods, spoon estimates, and plan notes",
       open: readSharedSpoonPlanner,
     },
+  },
+  {
+    key: listsKey,
+    title: "Lists",
+    description: "Make checklists and priority lists that you can edit together.",
+    handle: handleLists,
   },
   {
     key: squareKey,

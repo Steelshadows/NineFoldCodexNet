@@ -22,6 +22,7 @@ Administrators share invitation links directly. Verified email addresses and aut
 - [Calendar and Google import](calendar.md) describes the Calendar app and how the discovery plan can inform future apps.
 - [Monument Square](monument-square.md) covers the playable shared building game, skill progression, construction rules and session scoring.
 - [Spoon Planner](spoon-planner.md) covers the agenda and private plans linked to appointments.
+- [Lists](lists.md) covers editable sharing, checklist and priority modes, and text import.
 - [Shared apps](sharing.md) covers access requests, read-only views, and sharing controls.
 
 The [archived discovery plan](<Project discovery plan.docx.old>) records an earlier direction.
