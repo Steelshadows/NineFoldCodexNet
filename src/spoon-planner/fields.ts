@@ -4,6 +4,7 @@ export const planNoteLength = 400;
 
 export const moods = [
   { value: "excited", label: "Looking forward to it" },
+  { value: "amused", label: "Amused" },
   { value: "calm", label: "Calm" },
   { value: "neutral", label: "Neutral" },
   { value: "unsure", label: "Unsure" },
