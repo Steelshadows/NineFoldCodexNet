@@ -83,19 +83,31 @@ export async function listOutgoingShares(db: D1Database, viewerId: string) {
   return rows.results;
 }
 
-export async function getAllowedShare(db: D1Database, viewerId: string, id: string) {
-  return db.prepare(`
+const allowedShares = `
     SELECT share.id, share.app_key AS appKey, share.status, owner.id AS accountId,
       owner.display_name AS displayName, owner.role
     FROM app_share_requests share
     JOIN users owner ON owner.id = share.owner_id AND owner.active = 1
     JOIN account_app_access owned ON owned.account_id = owner.id AND owned.app_key = share.app_key
     JOIN account_app_access reader ON reader.account_id = share.viewer_id AND reader.app_key = ?
-    WHERE share.id = ? AND share.viewer_id = ? AND share.status = 'allowed'
+    WHERE share.viewer_id = ? AND share.status = 'allowed'
       AND NOT EXISTS (
         SELECT 1 FROM app_share_blocks WHERE owner_id = share.owner_id AND viewer_id = share.viewer_id
       )
-  `).bind(sharedAppsKey, id, viewerId).first<ShareRow>();
+`;
+
+export function getAllowedShare(db: D1Database, viewerId: string, id: string) {
+  return db.prepare(`${allowedShares} AND share.id = ?`)
+    .bind(sharedAppsKey, viewerId, id).first<ShareRow>();
+}
+
+export function getCompanionShare(db: D1Database, viewerId: string, shareId: string, appKey: string) {
+  return db.prepare(`
+    WITH allowed AS (${allowedShares})
+    SELECT companion.id FROM allowed original
+    JOIN allowed companion ON companion.accountId = original.accountId
+    WHERE original.id = ? AND companion.appKey = ?
+  `).bind(sharedAppsKey, viewerId, shareId, appKey).first<string>("id");
 }
 
 export async function listManagedShares(db: D1Database, ownerId: string) {

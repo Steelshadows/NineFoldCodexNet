@@ -1,7 +1,9 @@
+import { reportUrl } from "../dagrapport/paths";
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
 import { sharedViewHeading } from "../sharing/pages";
 import { sharedAppUrl, sharedAppViewPath, type SharedAppView } from "../sharing/paths";
+import { spoonLabel } from "../spoon-planner/fields";
 import { agendaClock, agendaTime, calendarDayWindow, eventsOnDay } from "./agenda";
 import {
   dateForLabel, dayNumber, earliestDay, fromDayNumber, latestDay, parseCalendarDay, startOfDay, type CalendarDay,
@@ -18,18 +20,41 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric",
 });
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const dailySpoonBudget = 12;
+const netSpoonFormat = new Intl.NumberFormat("en-GB", { signDisplay: "exceptZero", useGrouping: false });
+const balanceBands = [
+  { minimum: 6, color: "green", label: "6+" },
+  { minimum: 4, color: "yellow", label: "4–5" },
+  { minimum: 2, color: "orange", label: "2–3" },
+  { minimum: 0, color: "red", label: "0–1" },
+  { minimum: -Infinity, color: "over", label: "Below 0" },
+];
 
-export function calendarUrl(day: CalendarDay | string, options?: {
-  event?: string; series?: string; remove?: boolean; change?: string; shared?: SharedAppView; source?: string;
+interface CalendarView {
+  shared?: SharedAppView;
+  source?: string;
+  spoons?: boolean;
+}
+
+export function calendarUrl(day: CalendarDay | string, options?: CalendarView & {
+  event?: string; series?: string; remove?: boolean; change?: string;
 }) {
   const query = new URLSearchParams({ day: day.toString() });
   if (options?.event) query.set("event", options.event);
+  if (options?.spoons) query.set("view", "spoons");
   if (options?.shared) return sharedAppUrl(options.shared.shareId, query);
   if (options?.series) query.set("series", options.series);
   if (options?.source) query.set("source", options.source);
   if (options?.remove) query.set("remove", "1");
   if (options?.change) query.set("change", options.change);
   return `${calendarPath}?${query}`;
+}
+
+function viewNavigation(day: CalendarDay, view: CalendarView) {
+  return `<nav class="calendar-views" aria-label="Calendar views">
+    <a href="${escape(calendarUrl(day, { ...view, spoons: false }))}"${view.spoons ? "" : ' aria-current="page"'}>Events</a>
+    <a href="${escape(calendarUrl(day, { ...view, spoons: true }))}"${view.spoons ? ' aria-current="page"' : ""}>Spoons</a>
+  </nav>`;
 }
 
 function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string) {
@@ -53,9 +78,10 @@ function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string)
 }
 
 function monthPicker(
-  day: CalendarDay, month: CalendarDay, today: CalendarDay, marked: Set<number>,
-  view: { shared?: SharedAppView; source?: string },
+  day: CalendarDay, today: CalendarDay, view: CalendarView,
+  days: { marked: ReadonlySet<number> } | { actuals: ReadonlyMap<number, number> },
 ) {
+  const month = day.with({ day: 1 });
   const previous = parseCalendarDay(month.subtract({ months: 1 }).toString());
   const next = parseCalendarDay(month.add({ months: 1 }).toString());
   const firstDay = dayNumber(month);
@@ -67,12 +93,20 @@ function monthPicker(
     const isoDay = date.toISOString().slice(0, 10);
     const selected = ordinal === selectedDay;
     const isToday = ordinal === todayNumber;
-    const hasEvents = marked.has(ordinal);
-    const label = `${fullDayFormat.format(date)}${isToday ? ", today" : ""}${hasEvents ? ", has events" : ""}`;
+    const hasEvents = "marked" in days && days.marked.has(ordinal);
+    const actual = "actuals" in days ? days.actuals.get(ordinal) : undefined;
+    const remaining = actual === undefined ? null : dailySpoonBudget - actual;
+    const balance = remaining === null ? null : balanceBands.find(({ minimum }) => remaining >= minimum);
+    const dayLabel = `${fullDayFormat.format(date)}${isToday ? ", today" : ""}${hasEvents ? ", has events" : ""}`;
+    const label = view.spoons
+      ? `${dayLabel}, ${actual === undefined ? "no actual spoons recorded" : `${spoonLabel(actual)} actual, ${remaining} left`}` : dayLabel;
+    const classes = ["calendar-day-link", hasEvents && "has-events", isToday && "is-today",
+      view.spoons && "calendar-spoon-day", balance && `spoon-balance-${balance.color}`].filter(Boolean).join(" ");
     return `<li><a href="${escape(calendarUrl(isoDay, view))}#agenda"
-      class="calendar-day-link${hasEvents ? " has-events" : ""}${isToday ? " is-today" : ""}"
+      class="${classes}"
       ${selected ? 'aria-current="date"' : ""} aria-label="${escape(label)}">
       <time datetime="${isoDay}">${index + 1}</time>
+      ${actual === undefined ? "" : `<span class="calendar-spoon-net">${netSpoonFormat.format(actual)}</span>`}
     </a></li>`;
   }).join("");
   return `<section class="panel calendar-month" aria-labelledby="calendar-month">
@@ -88,13 +122,19 @@ function monthPicker(
     <ul class="calendar-day-grid" aria-label="Choose a date">
       ${'<li aria-hidden="true"></li>'.repeat(month.dayOfWeek - 1)}${cells}
     </ul>
+    ${view.spoons ? `<p class="calendar-zone calendar-spoon-caption">Each number below the date is the net actual spoons. Color shows the balance from ${dailySpoonBudget}.</p>
+      <ul class="calendar-spoon-key" aria-label="Spoons left">
+        ${balanceBands.map(({ color, label }) => `<li><span class="spoon-balance-${color}" aria-hidden="true"></span>${label}</li>`).join("")}
+      </ul>` : ""}
   </section>`;
 }
 
 export function calendarOverview(
   { session, appearance }: ModuleRequest, day: CalendarDay, today: CalendarDay, timeZone: string,
   events: EventSummary[], notice: string,
-  { shared, source = "", sources = [] }: { shared?: SharedAppView; source?: string; sources?: CalendarSourceOption[] } = {},
+  { shared, source = "", sources = [], canViewSpoons = false }: {
+    shared?: SharedAppView; source?: string; sources?: CalendarSourceOption[]; canViewSpoons?: boolean;
+  } = {},
 ) {
   const view = { shared, source };
   const month = day.with({ day: 1 });
@@ -112,6 +152,7 @@ export function calendarOverview(
       ${shared ? sharedViewHeading(shared) : ""}
       <header class="calendar-header">
         <h1>Calendar</h1>
+        ${canViewSpoons ? viewNavigation(day, view) : ""}
         ${shared ? "" : `<div class="app-actions">
           <a class="secondary-link" href="${googleImportPath}?day=${day}">Import from Google</a>
           <a class="action" href="${escape(calendarUrl(day, { event: "new", source }))}">Add event</a>
@@ -132,11 +173,42 @@ export function calendarOverview(
         <a class="secondary-link calendar-remove" href="${escape(clearCalendarUrl(day.toString(), source))}">Remove events</a>
       </div>`}
       <div class="calendar-layout">
-        ${monthPicker(day, month, today, eventDays(month, events, timeZone), view)}
+        ${monthPicker(day, today, view, { marked: eventDays(month, events, timeZone) })}
         <section class="panel calendar-agenda" id="agenda" aria-labelledby="calendar-agenda-title">
           <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(window.ordinal))}</time></h2>
           <p class="calendar-zone">${escape(timeZone)}</p>
           ${agenda ? `<ul class="calendar-event-list">${agenda}</ul>` : "<p>No events scheduled.</p>"}
+        </section>
+      </div>
+    </div>
+  `, { session, appearance, path: shared ? sharedAppViewPath : calendarPath });
+}
+
+export function calendarSpoonOverview(
+  { session, appearance }: ModuleRequest, day: CalendarDay, today: CalendarDay, timeZone: string,
+  actuals: ReadonlyMap<number, number>,
+  { shared, source, reportShareId }: { shared?: SharedAppView; source: string; reportShareId: string | null },
+) {
+  const view = { shared, source, spoons: true };
+  const ordinal = dayNumber(day);
+  const actual = actuals.get(ordinal);
+  const reportLink = reportShareId ? sharedAppUrl(reportShareId, new URLSearchParams({ day: day.toString() })) : reportUrl(day);
+  return page("Calendar · Spoons", `
+    <div data-calendar-time-zone="${escape(timeZone)}">
+      ${shared ? sharedViewHeading(shared) : ""}
+      <header class="calendar-header">
+        <h1>Calendar</h1>
+        ${viewNavigation(day, view)}
+      </header>
+      <div class="calendar-layout">
+        ${monthPicker(day, today, view, { actuals })}
+        <section class="panel calendar-agenda" id="agenda" aria-labelledby="calendar-agenda-title">
+          <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(ordinal))}</time></h2>
+          ${actual === undefined ? "<p>No actual spoons recorded for this day.</p>" : `<dl class="report-totals">
+            <div><dt>Actual spoons</dt><dd>${spoonLabel(actual)}</dd></div>
+            <div><dt>Spoons left</dt><dd>${dailySpoonBudget - actual}</dd></div>
+          </dl>`}
+          ${ordinal <= dayNumber(today) ? `<div class="app-actions"><a class="secondary-link" href="${escape(reportLink)}">Open Dagrapport</a></div>` : ""}
         </section>
       </div>
     </div>

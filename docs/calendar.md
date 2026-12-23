@@ -11,6 +11,20 @@ The month picker and day agenda show events that overlap the selected dates. Tim
 
 An all-day event's **Last day** is inclusive in the editor. D1 stores the range as date-only day numbers with an exclusive end. This keeps dates stable across time zone changes. Native events have stable IDs and an edit revision to protect changes made on another device. Calendar edits require the signed-in account's ownership and app grant. An owner-approved share gives another account a read-only view. [Shared apps](sharing.md)
 
+## View monthly spoon totals
+
+When Calendar and Dagrapport are available in your account, choose **Spoons** in Calendar. The number under each date is the sum of that day's recorded actual spoon values, including recovery. Each day starts with 12 spoons. Calendar subtracts the actual total and uses the resulting balance for the color.
+
+| Spoons left | Color |
+| --- | --- |
+| 6 or more | Green |
+| 4–5 | Yellow |
+| 2–3 | Orange |
+| 0–1 | Red |
+| Below 0 | Red with a double border |
+
+Days with no recorded value appear without a color. A recorded zero shows a balance of 12. Choose a day to see its actual total and balance, then open its entries in Dagrapport. The same view is available in Shared apps when the owner of the Calendar approves sharing both Calendar and Dagrapport with you. [Dagrapport](dagrapport.md) · [Shared apps](sharing.md)
+
 ## Filter and remove events
 
 Choose **Source calendar** and select **Filter**. The month markers and day agenda can show all events, NineFold events, all imported Google events, or a specific imported calendar. The selection follows month and day navigation. Google sources use the stored calendar ID so two calendars with the same name can be filtered independently.

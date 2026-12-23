@@ -1,19 +1,23 @@
+import { accountAppGrants } from "../app-access";
+import { reportKey } from "../dagrapport/paths";
+import { listReportSpoonTotals } from "../dagrapport/store";
 import { isUuid } from "../ids";
 import type { ModuleRequest } from "../modules";
 import { redirect } from "../pages";
 import type { SharedAppView } from "../sharing/paths";
+import { getCompanionShare } from "../sharing/store";
 import { handleCalendarClear } from "./clear";
-import { calendarTimeZone, fromDayNumber, localDateTime, parseCalendarDay, parseTimeZone, todayIn, type CalendarDay } from "./dates";
+import { calendarTimeZone, dayNumber, fromDayNumber, localDateTime, parseCalendarDay, parseTimeZone, todayIn, type CalendarDay } from "./dates";
 import {
   createCalendarEvent, deleteCalendarEvent, eventFields, getCalendarEvent, listCalendarEvents,
   readEventFields, saveGoogleEventNotes, updateCalendarEvent, validCalendarNotes, validateEvent,
 } from "./events";
 import { handleGoogleImport } from "./google-import";
 import {
-  calendarOverview, calendarProblem, calendarUrl, confirmEventRemoval, eventEditor, googleEventDetails, recurringEventDetails,
+  calendarOverview, calendarProblem, calendarSpoonOverview, calendarUrl, confirmEventRemoval, eventEditor, googleEventDetails, recurringEventDetails,
   sharedCalendarEvent,
 } from "./pages";
-import { calendarPath, clearCalendarPath } from "./paths";
+import { calendarKey, calendarPath, clearCalendarPath } from "./paths";
 import { readRepeatFields, repeatFields, validateRepeat } from "./repeat";
 import { eventAnchor, parseOccurrenceId, seriesEditorEvent, seriesOccurrence } from "./series";
 import {
@@ -166,11 +170,29 @@ async function readCalendar(context: ModuleRequest, query: URLSearchParams, shar
   }
 
   const month = day.with({ day: 1 });
+  const end = month.add({ months: 1 });
+  const reportShareId = shared ? await getCompanionShare(db, session.userId, shared.shareId, reportKey) : null;
+  const grants = shared ? null : await accountAppGrants(db, ownerId);
+  const canViewSpoons = Boolean(reportShareId || (grants?.has(calendarKey) && grants.has(reportKey)));
+  if (query.get("view") === "spoons") {
+    if (!canViewSpoons) {
+      const message = shared ? "This view requires Calendar and Dagrapport shares from the same account."
+        : "Dagrapport access is required to see spoon totals.";
+      return calendarProblem(context, day, message, 403, shared);
+    }
+    const totals = await listReportSpoonTotals(db, ownerId, dayNumber(month), dayNumber(end));
+    return calendarSpoonOverview(context, day, today, timeZone, totals, {
+      shared, source: shared ? "" : sourceFilter(request), reportShareId,
+    });
+  }
+
   const sources = shared ? [] : await listCalendarSources(db, ownerId);
   const selected = sources.find((option) => option.value === sourceFilter(request)) ?? allSources;
-  const events = await listCalendarEvents(db, ownerId, month, month.add({ months: 1 }), timeZone, { source: selected.source });
+  const events = await listCalendarEvents(db, ownerId, month, end, timeZone, { source: selected.source });
   const notice = shared ? "" : notices.get(query.get("change") ?? "") ?? "";
-  return calendarOverview(context, day, today, timeZone, events, notice, { shared, source: selected.value, sources });
+  return calendarOverview(context, day, today, timeZone, events, notice, {
+    shared, source: selected.value, sources, canViewSpoons,
+  });
 }
 
 export function readSharedCalendar(context: ModuleRequest, shared: SharedAppView) {

@@ -16,12 +16,23 @@ function decodeReport(row: ReportRow): ReportEntry {
   return { ...row, timing: row.timing === null ? null : JSON.parse(row.timing) as ReportTiming };
 }
 
-export async function listReports(db: D1Database, owner: string, day: number) {
+export async function listReports(db: D1Database, owner: string, first: number, last = first) {
   const rows = await db.prepare(`
     SELECT ${columns} FROM daily_reports
-    WHERE owner_id = ? AND report_day = ? ORDER BY created_at DESC, rowid DESC
-  `).bind(owner, day).all<ReportRow>();
+    WHERE owner_id = ? AND report_day BETWEEN ? AND ?
+    ORDER BY report_day, created_at DESC, rowid DESC
+  `).bind(owner, first, last).all<ReportRow>();
   return rows.results.map(decodeReport);
+}
+
+export async function listReportSpoonTotals(db: D1Database, owner: string, first: number, end: number) {
+  const rows = await db.prepare(`
+    SELECT report_day AS day, SUM(spoons) AS spoons
+    FROM daily_reports
+    WHERE owner_id = ? AND report_day >= ? AND report_day < ? AND spoons IS NOT NULL
+    GROUP BY report_day
+  `).bind(owner, first, end).all<{ day: number; spoons: number }>();
+  return new Map(rows.results.map(({ day, spoons }) => [day, spoons]));
 }
 
 export async function getReport(db: D1Database, owner: string, id: string) {

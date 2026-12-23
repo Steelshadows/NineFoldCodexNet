@@ -1,4 +1,6 @@
 import { accountName } from "../accounts";
+import { calendarKey } from "../calendar/paths";
+import { reportKey } from "../dagrapport/paths";
 import { shareableModules, type ModuleRequest, type ShareableModule } from "../modules";
 import { escape, page } from "../pages";
 import { manageSharingPath, sharedAppsPath, sharedAppUrl, type SharedAppView } from "./paths";
@@ -37,8 +39,10 @@ export function shareRequestActions(appKey: string, requester: string, id: strin
   const dashboard = source === "dashboard";
   const path = dashboard ? "/dashboard" : manageSharingPath;
   const field = dashboard ? "notification" : "request";
+  const includesSpoonView = appKey === calendarKey || appKey === reportKey;
   return `<p>Requesting account <code class="account-id">${escape(requester)}</code></p>
     ${app ? `<p>Allow shares ${escape(app.readOnly.scope)}.</p>` : ""}
+    ${includesSpoonView ? "<p>Sharing both Calendar and Dagrapport with this account also shares your monthly spoon totals.</p>" : ""}
     <p>Blocking removes this account’s access to your apps and stops future requests.</p>
     <form method="post" action="${path}" class="app-actions" aria-label="Respond to access request">
       <input type="hidden" name="${field}" value="${escape(id)}">

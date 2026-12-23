@@ -6,14 +6,16 @@ import { calendarKey } from "../calendar/paths";
 import { isUuid } from "../ids";
 import type { ModuleRequest } from "../modules";
 import { redirect } from "../pages";
+import type { SharedAppView } from "../sharing/paths";
 import { spoonPlannerKey } from "../spoon-planner/pages";
 import { listSpoonPlans } from "../spoon-planner/plans";
+import { exportReports } from "./export";
 import {
   appointmentTiming, dayOnOrBefore, readReportFields, reportFields, retroactiveEvent, validateReport,
   type ReportEntry, type ReportFields,
 } from "./fields";
 import { removeReportPage, reportDayPage, reportEditor, reportProblem, type ReportView } from "./pages";
-import { reportUrl } from "./paths";
+import { reportExportPath, reportUrl } from "./paths";
 import { deleteReport, getReport, listReports, reportForAppointment, saveReport, type ReportLink } from "./store";
 
 const changed = { message: "This entry or appointment changed. Review it and try again.", status: 409 };
@@ -81,12 +83,20 @@ async function saveEntry(context: ModuleRequest, view: ReportView, form: FormDat
   return entry && !current ? reportProblem(context, view, unavailable) : problem(changed, current ?? undefined);
 }
 
-export async function handleDagrapport(context: ModuleRequest) {
+export async function handleDagrapport(context: ModuleRequest, shared?: SharedAppView) {
   const { request, env: { DB: db }, session } = context;
-  const query = new URL(request.url).searchParams;
+  const { pathname, searchParams: query } = new URL(request.url);
   const zone = calendarTimeZone(request);
   const today = todayIn(zone);
   const selected = dayOnOrBefore(query.get("day"), today);
+  if (shared) {
+    if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+    const day = selected ?? today;
+    const entries = await listReports(db, shared.ownerId, dayNumber(day));
+    return reportDayPage(context, { day, today, zone, calendar: false, planner: false, shared }, entries, [], new Map());
+  }
+  if (pathname === reportExportPath) return exportReports(context, selected ?? today, today, query);
+
   const id = query.get("entry");
   const [grants, entry] = await Promise.all([
     accountAppGrants(db, session.userId),

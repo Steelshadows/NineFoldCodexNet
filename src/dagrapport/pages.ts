@@ -4,12 +4,14 @@ import { eventLimits, type EventSummary } from "../calendar/events";
 import { calendarUrl } from "../calendar/pages";
 import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
+import { sharedViewHeading } from "../sharing/pages";
+import { sharedAppViewPath, type SharedAppView } from "../sharing/paths";
 import { parseSpoonValue, spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "../spoon-planner/fields";
 import { plannerUrl } from "../spoon-planner/pages";
 import {
   actualMoods, appointmentTiming, reportNoteLimit, reportOrderTime, type ReportEntry, type ReportFields, type ReportTiming,
 } from "./fields";
-import { reportPath, reportUrl } from "./paths";
+import { reportExportPath, reportPath, reportUrl } from "./paths";
 
 export interface ReportView {
   day: CalendarDay;
@@ -17,6 +19,7 @@ export interface ReportView {
   zone: string;
   calendar: boolean;
   planner: boolean;
+  shared?: SharedAppView;
 }
 
 export interface ReportIssue {
@@ -33,13 +36,14 @@ const notices = new Map([
 ]);
 
 function frame(context: ModuleRequest, view: ReportView, title: string, contents: string, issue?: ReportIssue) {
-  const notice = notices.get(new URL(context.request.url).searchParams.get("result") ?? "");
+  const { shared } = view;
+  const notice = shared ? undefined : notices.get(new URL(context.request.url).searchParams.get("result") ?? "");
   const feedback = issue ? `<p class="form-error" role="alert">${escape(issue.message)}</p>`
     : notice ? `<p class="saved-status" role="status">${escape(notice)}</p>` : "";
   return page(title, `
     <div class="daily-report"${issue ? "" : ` data-calendar-time-zone="${escape(view.zone)}"`}>
-      ${feedback}${contents}
-    </div>`, { session: context.session, appearance: context.appearance, path: reportPath, status: issue?.status });
+      ${shared ? sharedViewHeading(shared) : ""}${feedback}${contents}
+    </div>`, { session: context.session, appearance: context.appearance, path: shared ? sharedAppViewPath : reportPath, status: issue?.status });
 }
 
 function reportDate(day: CalendarDay) {
@@ -61,7 +65,7 @@ export function reportDayPage(
   context: ModuleRequest, view: ReportView, entries: ReportEntry[], appointments: EventSummary[],
   plans: ReadonlyMap<string, Pick<SpoonPlan, "spoons">>,
 ) {
-  const { day, today } = view;
+  const { day, today, shared } = view;
   const previous = parseCalendarDay(day.subtract({ days: 1 }).toString());
   const next = day.toString() < today.toString() ? day.add({ days: 1 }) : null;
   const byId = new Map(appointments.map((event) => [event.id, event]));
@@ -84,29 +88,33 @@ export function reportDayPage(
     return `<li class="panel report-card">
       <header class="report-heading">
         <h3>${escape(entry.title)}</h3>
-        <a class="secondary-link" href="${escape(reportUrl(day, { entry: entry.id }))}" aria-label="Edit ${escape(entry.title)}">Edit</a>
+        ${shared ? "" : `<a class="secondary-link" href="${escape(reportUrl(day, { entry: entry.id }))}" aria-label="Edit ${escape(entry.title)}">Edit</a>`}
       </header>
       ${reportTimes(day, timing, entry.timing === null)}
       ${actual ? `<p><strong>Actual</strong> ${escape(actual)}</p>` : ""}
       ${estimate ? `<p><strong>Planned</strong> ${spoonLabel(estimate.spoons)}</p>` : ""}
       ${entry.note ? `<p class="calendar-source-description">${escape(entry.note)}</p>` : ""}
       ${link && appointment ? `<a href="${escape(link)}">Appointment · ${escape(appointment.title)}</a>`
-        : entry.eventId ? '<small class="calendar-zone">Linked appointment unavailable for this day.</small>' : ""}
+        : !shared && entry.eventId ? '<small class="calendar-zone">Linked appointment unavailable for this day.</small>' : ""}
     </li>`;
   }).join("");
   return frame(context, view, "Dagrapport", `
     <header class="report-heading">
       <h1>Dagrapport</h1>
-      <a class="action" href="${escape(reportUrl(day, { add: true }))}">Log activity</a>
+      ${shared ? "" : `<div class="app-actions">
+        <a class="secondary-link" href="${reportExportPath}?day=${day}">Export reports</a>
+        <a class="action" href="${escape(reportUrl(day, { add: true }))}">Log activity</a>
+      </div>`}
     </header>
     <section class="panel">
       <h2>${reportDate(day)}</h2>
       <nav class="app-actions report-day-nav" aria-label="Report dates">
-        ${previous ? `<a class="secondary-link" href="${escape(reportUrl(previous))}">Previous day</a>` : ""}
-        ${next ? `<a class="secondary-link" href="${escape(reportUrl(next))}">Next day</a>
-          <a class="secondary-link" href="${escape(reportUrl(today))}">Today</a>` : ""}
+        ${previous ? `<a class="secondary-link" href="${escape(reportUrl(previous, { shared }))}">Previous day</a>` : ""}
+        ${next ? `<a class="secondary-link" href="${escape(reportUrl(next, { shared }))}">Next day</a>
+          <a class="secondary-link" href="${escape(reportUrl(today, { shared }))}">Today</a>` : ""}
       </nav>
-      <form class="report-date-form" method="get" action="${reportPath}">
+      <form class="report-date-form" method="get" action="${shared ? sharedAppViewPath : reportPath}">
+        ${shared ? `<input type="hidden" name="share" value="${escape(shared.shareId)}">` : ""}
         <div>
           <label for="report-day">Report date</label>
           <input id="report-day" type="date" name="day" min="${earliestDay}" max="${today}" value="${day}" required>

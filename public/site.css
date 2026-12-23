@@ -220,6 +220,17 @@ h2 + .app-actions { margin-top: .75rem; }
 .calendar-header, .calendar-month-header { justify-content: space-between; }
 .calendar-header { margin-bottom: 1rem; }
 .calendar-header h1 { margin: 0; }
+.calendar-views { display: inline-flex; gap: .2rem; padding: .2rem; border: 1px solid var(--line); border-radius: .75rem; }
+.calendar-views a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .8rem;
+  border-radius: .5rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.calendar-views a:hover, .calendar-views a[aria-current="page"] { background: var(--soft); }
 .calendar-layout { display: grid; align-items: start; gap: .85rem; }
 .calendar-layout > .panel { min-width: 0; margin: 0; }
 .calendar-tools, .calendar-source-filter { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
@@ -266,6 +277,37 @@ h2 + .app-actions { margin-top: .75rem; }
   border-radius: 50%;
   background: currentColor;
   content: "";
+}
+.spoon-balance-green { --spoon-tint: light-dark(#d4f1d9, #235038); }
+.spoon-balance-yellow { --spoon-tint: light-dark(#fbefb5, #574916); }
+.spoon-balance-orange { --spoon-tint: light-dark(#ffddc3, #653b22); }
+:is(.spoon-balance-red, .spoon-balance-over) { --spoon-tint: light-dark(#f8d3d9, #622936); }
+.calendar-spoon-day {
+  grid-template-rows: 1.05rem 1rem;
+  align-content: center;
+  gap: .12rem;
+  min-height: 3.1rem;
+  background: var(--spoon-tint, transparent);
+  line-height: 1;
+}
+.calendar-spoon-day:is(:hover, [aria-current="date"]) {
+  background: var(--spoon-tint, var(--soft));
+  color: var(--ink);
+}
+.calendar-spoon-day[aria-current="date"] { box-shadow: 0 0 0 1px var(--ink); }
+.calendar-spoon-net { font-size: .8rem; font-weight: 650; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.calendar-spoon-caption { margin: .85rem 0 .45rem; }
+.calendar-spoon-key { display: flex; flex-wrap: wrap; gap: .35rem .7rem; padding: 0; margin: 0; list-style: none; font-size: .8rem; }
+.calendar-spoon-key li { display: inline-flex; align-items: center; gap: .3rem; }
+.calendar-spoon-key span {
+  width: .9rem;
+  height: .9rem;
+  border: 1px solid var(--line);
+  border-radius: .2rem;
+  background: var(--spoon-tint);
+}
+.calendar-spoon-key .spoon-balance-over, .calendar-spoon-day.spoon-balance-over {
+  border: 3px double light-dark(#a32338, #ff9aab);
 }
 .calendar-agenda { scroll-margin-top: 5rem; }
 .calendar-zone { margin: .35rem 0 .65rem; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }

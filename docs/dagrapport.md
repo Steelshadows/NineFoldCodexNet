@@ -10,4 +10,8 @@ The optional spoon slider runs from −12 for recovery through +12 for expenditu
 
 Dagrapport stores each entry in its own D1 record. You can edit or remove the entry and change its appointment link. When you remove the linked appointment from Calendar, the report entry stays available with its saved title and details. A report can also stand on its own without a link.
 
+Choose **Export reports**, set the first and last day, and download a single CSV for that inclusive range. It contains one row per logged activity, with the report date, saved timing, actual mood and spoon value, note, and linked appointment ID when present. Blank values and saved zeroes appear distinctly in the CSV.
+
+With Calendar access, choose **Spoons** in Calendar to see monthly totals calculated from Dagrapport. You can also approve read-only Dagrapport access for another account in Shared apps. The same account can see the monthly spoon view when it has your approval for Calendar as well. [Calendar](calendar.md#view-monthly-spoon-totals) · [Shared apps](sharing.md)
+
 Apply the Dagrapport migration with `npm run db:local` for development or `npx wrangler d1 migrations apply DB --remote` before deployment. [Application commands](../README.md#run-locally)

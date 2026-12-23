@@ -2,7 +2,7 @@ import type { Env, Role, Session } from "./auth";
 import { handleCalendar, readSharedCalendar } from "./calendar";
 import { calendarKey, clearCalendarPath, googleCallbackPath, googleImportPath } from "./calendar/paths";
 import { handleDagrapport } from "./dagrapport";
-import { reportKey } from "./dagrapport/paths";
+import { reportExportPath, reportKey } from "./dagrapport/paths";
 import { handleLists } from "./lists";
 import { listsKey } from "./lists/model";
 import { handleMonumentSquare } from "./monument-square";
@@ -70,6 +70,11 @@ export const modules: readonly FeatureModule[] = [
     title: "Dagrapport",
     description: "Record how your day went and link entries to appointments.",
     handle: handleDagrapport,
+    routes: [{ path: reportExportPath }],
+    readOnly: {
+      scope: "logged activities, saved times, actual moods and spoon values, and report notes",
+      open: handleDagrapport,
+    },
   },
   {
     key: listsKey,
