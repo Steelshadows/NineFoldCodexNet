@@ -8,6 +8,7 @@ export const moods = [
   { value: "calm", label: "Calm" },
   { value: "neutral", label: "Neutral" },
   { value: "unsure", label: "Unsure" },
+  { value: "frustrated", label: "Frustrated" },
   { value: "anxious", label: "Anxious" },
   { value: "overwhelmed", label: "Overwhelmed" },
   { value: "low", label: "Low" },
