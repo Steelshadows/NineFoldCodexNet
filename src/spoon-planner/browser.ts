@@ -9,8 +9,7 @@ export function configureSpoonPlanner() {
       const value = slider.valueAsNumber;
       const text = spoonLabel(value);
       label.value = text;
-      const meaning = value > 0 ? " expenditure" : value < 0 ? " recovery" : "";
-      slider.setAttribute("aria-valuetext", text + meaning);
+      slider.setAttribute("aria-valuetext", text);
     };
     slider.addEventListener("input", () => {
       if (record) record.checked = true;

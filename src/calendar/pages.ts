@@ -3,7 +3,7 @@ import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
 import { sharedViewHeading } from "../sharing/pages";
 import { sharedAppUrl, sharedAppViewPath, type SharedAppView } from "../sharing/paths";
-import { spoonLabel } from "../spoon-planner/fields";
+import { spoonQuantity } from "../spoon-planner/fields";
 import { agendaClock, agendaTime, calendarDayWindow, eventsOnDay } from "./agenda";
 import {
   dateForLabel, dayNumber, earliestDay, fromDayNumber, latestDay, parseCalendarDay, startOfDay, type CalendarDay,
@@ -21,7 +21,7 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dailySpoonBudget = 12;
-const netSpoonFormat = new Intl.NumberFormat("en-GB", { signDisplay: "exceptZero", useGrouping: false });
+const netSpoonFormat = new Intl.NumberFormat("en-GB", { useGrouping: false });
 const balanceBands = [
   { minimum: 6, color: "green", label: "6+" },
   { minimum: 4, color: "yellow", label: "4–5" },
@@ -99,7 +99,7 @@ function monthPicker(
     const balance = remaining === null ? null : balanceBands.find(({ minimum }) => remaining >= minimum);
     const dayLabel = `${fullDayFormat.format(date)}${isToday ? ", today" : ""}${hasEvents ? ", has events" : ""}`;
     const label = view.spoons
-      ? `${dayLabel}, ${actual === undefined ? "no actual spoons recorded" : `${spoonLabel(actual)} actual, ${remaining} left`}` : dayLabel;
+      ? `${dayLabel}, ${actual === undefined ? "no actual spoons recorded" : `${spoonQuantity(actual)} actual, ${remaining} left`}` : dayLabel;
     const classes = ["calendar-day-link", hasEvents && "has-events", isToday && "is-today",
       view.spoons && "calendar-spoon-day", balance && `spoon-balance-${balance.color}`].filter(Boolean).join(" ");
     return `<li><a href="${escape(calendarUrl(isoDay, view))}#agenda"
@@ -205,7 +205,7 @@ export function calendarSpoonOverview(
         <section class="panel calendar-agenda" id="agenda" aria-labelledby="calendar-agenda-title">
           <h2 id="calendar-agenda-title"><time datetime="${day}">${dayFormat.format(dateForLabel(ordinal))}</time></h2>
           ${actual === undefined ? "<p>No actual spoons recorded for this day.</p>" : `<dl class="report-totals">
-            <div><dt>Actual spoons</dt><dd>${spoonLabel(actual)}</dd></div>
+            <div><dt>Actual spoons</dt><dd>${spoonQuantity(actual)}</dd></div>
             <div><dt>Spoons left</dt><dd>${dailySpoonBudget - actual}</dd></div>
           </dl>`}
           ${ordinal <= dayNumber(today) ? `<div class="app-actions"><a class="secondary-link" href="${escape(reportLink)}">Open Dagrapport</a></div>` : ""}

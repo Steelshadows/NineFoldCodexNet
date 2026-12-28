@@ -6,7 +6,7 @@ import type { ModuleRequest } from "../modules";
 import { escape, page } from "../pages";
 import { sharedViewHeading } from "../sharing/pages";
 import { sharedAppViewPath, type SharedAppView } from "../sharing/paths";
-import { parseSpoonValue, spoonLabel, spoonMaximum, spoonMinimum, type SpoonPlan } from "../spoon-planner/fields";
+import { parseSpoonValue, spoonLabel, spoonMaximum, spoonMinimum, spoonQuantity, type SpoonPlan } from "../spoon-planner/fields";
 import { plannerUrl } from "../spoon-planner/pages";
 import {
   actualMoods, appointmentTiming, reportNoteLimit, reportOrderTime, type ReportEntry, type ReportFields, type ReportTiming,
@@ -122,8 +122,8 @@ export function reportDayPage(
         <button type="submit" class="secondary">Go to date</button>
       </form>
       ${measured.length ? `<dl class="report-totals" aria-label="Actual spoons for this day">
-        <div><dt>Expenditure</dt><dd>${spoonLabel(expenditure)}</dd></div>
-        <div><dt>Recovery</dt><dd>${spoonLabel(recovery)}</dd></div>
+        <div><dt>Expended</dt><dd>${spoonQuantity(expenditure)}</dd></div>
+        <div><dt>Recovered</dt><dd>${spoonQuantity(Math.abs(recovery))}</dd></div>
       </dl>` : ""}
     </section>
     ${rows ? `<ul class="report-entries" aria-label="Logged activities">${rows}</ul>` : "<p>No activities logged for this day.</p>"}`);
@@ -186,7 +186,7 @@ export function reportEditor(
       </div>
       <input id="report-spoons" type="range" name="spoon-slider" min="${spoonMinimum}" max="${spoonMaximum}" step="1"
         value="${spoons ?? 0}" aria-describedby="report-scale" data-spoon-slider>
-      <div class="spoon-scale" id="report-scale"><span>−12 Recovery</span><span>0</span><span>+12 Expenditure</span></div>
+      <div class="spoon-scale" id="report-scale"><span>12 recovered</span><span>0</span><span>12 expended</span></div>
       <label class="report-spoon-choice">
         <input type="checkbox" name="record-spoons" value="yes" data-record-spoons${spoons === null ? "" : " checked"}>
         Record spoon value

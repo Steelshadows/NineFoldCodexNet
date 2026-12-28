@@ -131,7 +131,7 @@ export function spoonPlanEditor(
       <input name="spoons" id="spoon-value" type="range" min="${spoonMinimum}" max="${spoonMaximum}" step="1"
         value="${plan.spoons}" aria-describedby="spoon-scale" data-spoon-slider>
       <div class="spoon-scale" id="spoon-scale">
-        <span>−12 Recovery</span><span>0</span><span>+12 Expenditure</span>
+        <span>12 recovered</span><span>0</span><span>12 expended</span>
       </div>
       <label for="spoon-note">Mood or energy note <small>(optional)</small></label>
       <textarea id="spoon-note" name="note" rows="3" maxlength="${planNoteLength}">${escape(plan.note)}</textarea>

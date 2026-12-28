@@ -45,8 +45,13 @@ export function parseSpoonPlan(form: FormData): SpoonPlan | null {
   return { mood: label?.value ?? null, spoons, note: text, revision };
 }
 
+export function spoonQuantity(spoons: number) {
+  return `${spoons} ${Math.abs(spoons) === 1 ? "spoon" : "spoons"}`;
+}
+
 export function spoonLabel(spoons: number) {
-  const sign = spoons < 0 ? "−" : spoons > 0 ? "+" : "";
-  const magnitude = Math.abs(spoons);
-  return `${sign}${magnitude} ${magnitude === 1 ? "spoon" : "spoons"}`;
+  const quantity = spoonQuantity(Math.abs(spoons));
+  if (spoons > 0) return `${quantity} expended`;
+  if (spoons < 0) return `${quantity} recovered`;
+  return quantity;
 }
