@@ -89,7 +89,10 @@ async function changeList(context: ModuleRequest, query: URLSearchParams, list: 
     if ("message" in content) return openList(context, query, latest, { ...content, draft: form });
     if (await saveList(db, session, latest, content)) {
       if (change.action === "check-item" && context.request.headers.get("Accept") === "application/json") {
-        return Response.json({ revision: latest.revision + 1, itemRevision: change.itemRevision + 1 });
+        const saved = await getList(db, session.userId, list.id);
+        const item = saved?.items.find(({ id }) => id === change.item);
+        if (!saved?.checklist || !item) return Response.json({ error: "Item unavailable" }, { status: 409 });
+        return Response.json({ revision: saved.revision, item });
       }
       const base = listUrl(list.id);
       if (change.action === "check-item" || change.action === "move" || change.action === "edit-item") {

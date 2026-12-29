@@ -1,3 +1,5 @@
+import type { ListItem } from "./model";
+
 export function configureLists() {
   let pending = Promise.resolve();
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-list-check]")) {
@@ -11,17 +13,20 @@ export function configureLists() {
       // Apply our list revisions in order without accepting unseen edits from other users.
       pending = pending.then(async () => {
         try {
-          const response = await fetch(form.action, {
+          const response = await fetch(form.getAttribute("action")!, {
             method: "POST", body, headers: { Accept: "application/json" }, redirect: "error",
           });
           if (!response.ok) throw new Error("Check failed");
-          const saved = await response.json() as { revision: number; itemRevision: number };
-          itemRevision.value = String(saved.itemRevision);
+          const saved = await response.json() as { revision: number; item: ListItem };
+          checkbox.checked = saved.item.checked;
+          checkbox.defaultChecked = saved.item.checked;
+          itemRevision.value = String(saved.item.revision);
+          form.querySelector(".lists-item-text")!.textContent = saved.item.text;
           for (const field of document.querySelectorAll<HTMLInputElement>('input[name="revision"]')) {
             if (Number(field.value) === saved.revision - 1) field.value = String(saved.revision);
           }
         } catch {
-          checkbox.checked = !checkbox.checked;
+          checkbox.checked = checkbox.defaultChecked;
           error.textContent = "Could not confirm this change. Reload to see the latest list.";
         } finally {
           checkbox.disabled = false;
