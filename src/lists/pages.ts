@@ -109,6 +109,7 @@ function itemRow(list: SavedList, item: ListItem) {
             <input id="${check}" type="checkbox" name="checked" value="yes"${item.checked ? " checked" : ""}>
             <span class="lists-item-text">${text}</span>
           </label>
+          <span role="alert"></span>
           <noscript><button type="submit" class="secondary">Save check</button></noscript>
         </form>` : `<span class="lists-item-text">${text}</span>`}
       <a class="secondary-link lists-edit" href="${url}&amp;item=${item.id}" aria-label="Edit ${text}">Edit</a>

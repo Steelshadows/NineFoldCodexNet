@@ -88,6 +88,9 @@ async function changeList(context: ModuleRequest, query: URLSearchParams, list: 
     const content = applyListChange(latest, change);
     if ("message" in content) return openList(context, query, latest, { ...content, draft: form });
     if (await saveList(db, session, latest, content)) {
+      if (change.action === "check-item" && context.request.headers.get("Accept") === "application/json") {
+        return Response.json({ revision: latest.revision + 1, itemRevision: change.itemRevision + 1 });
+      }
       const base = listUrl(list.id);
       if (change.action === "check-item" || change.action === "move" || change.action === "edit-item") {
         return redirect(`${base}#item-${change.item}`);

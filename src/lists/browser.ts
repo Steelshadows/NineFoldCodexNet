@@ -1,6 +1,33 @@
 export function configureLists() {
+  let pending = Promise.resolve();
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-list-check]")) {
-    form.addEventListener("change", () => form.requestSubmit());
+    const checkbox = form.querySelector<HTMLInputElement>('[name="checked"]')!;
+    const itemRevision = form.querySelector<HTMLInputElement>('[name="item-revision"]')!;
+    const error = form.querySelector<HTMLElement>('[role="alert"]')!;
+    checkbox.addEventListener("change", () => {
+      const body = new FormData(form);
+      checkbox.disabled = true;
+      error.textContent = "";
+      // Apply our list revisions in order without accepting unseen edits from other users.
+      pending = pending.then(async () => {
+        try {
+          const response = await fetch(form.action, {
+            method: "POST", body, headers: { Accept: "application/json" }, redirect: "error",
+          });
+          if (!response.ok) throw new Error("Check failed");
+          const saved = await response.json() as { revision: number; itemRevision: number };
+          itemRevision.value = String(saved.itemRevision);
+          for (const field of document.querySelectorAll<HTMLInputElement>('input[name="revision"]')) {
+            if (Number(field.value) === saved.revision - 1) field.value = String(saved.revision);
+          }
+        } catch {
+          checkbox.checked = !checkbox.checked;
+          error.textContent = "Could not confirm this change. Reload to see the latest list.";
+        } finally {
+          checkbox.disabled = false;
+        }
+      });
+    });
   }
   const items = document.querySelector<HTMLElement>("[data-list-items]");
   const order = document.querySelector<HTMLFormElement>("form[data-list-reorder]");
