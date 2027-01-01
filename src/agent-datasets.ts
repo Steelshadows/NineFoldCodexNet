@@ -2,7 +2,12 @@ import { dayNumber, fromDayNumber, parseCalendarDay, type CalendarDay } from "./
 import { listCalendarEvents } from "./calendar/events";
 import { calendarKey } from "./calendar/paths";
 import { reportKey } from "./dagrapport/paths";
-import { listReportSpoonTotals } from "./dagrapport/store";
+import { accountAppGrants } from "./app-access";
+import { calendarDayWindow, eventOccursOnDay } from "./calendar/agenda";
+import { actualMoods, appointmentTiming } from "./dagrapport/fields";
+import { spoonPlannerKey } from "./spoon-planner/pages";
+import { listSpoonPlans } from "./spoon-planner/plans";
+import { listReports, listReportSpoonTotals } from "./dagrapport/store";
 import { listsKey, type ListItem } from "./lists/model";
 import { getAppearance } from "./preferences";
 
@@ -29,6 +34,39 @@ export const datasets: readonly Dataset[] = [
           : { title, allDay: false, start: new Date(startAt).toISOString(), end: new Date(endAt).toISOString() }),
         truncated: events.length > 500,
       };
+    },
+  },
+  {
+    id: "dagrapport", label: "Dagrapport records (includes notes, linked appointments and planned spoons)",
+    app: reportKey, dates: true,
+    fields: "Rows with day, title, start, end, mood, spoons, note, appointmentTitle and plannedSpoons. Stored times are local. Appointment fallback times use UTC (timeSource). Positive spoons are expended, negative recovered.",
+    async read(db, owner, range) {
+      if (!range) return [];
+      const entries = await listReports(db, owner, dayNumber(range.first), dayNumber(range.end) - 1);
+      const linked = entries.flatMap(({ eventId }) => eventId ? [eventId] : []);
+      const grants = linked.length ? await accountAppGrants(db, owner) : new Set<string>();
+      const planner = grants.has(spoonPlannerKey);
+      const events = planner || grants.has(calendarKey)
+        ? await listCalendarEvents(db, owner, range.first, range.end, "UTC") : [];
+      const byId = new Map(events.map(event => [event.id, event]));
+      const plans = planner ? await listSpoonPlans(db, owner, linked) : null;
+      return entries.map(entry => {
+        const day = fromDayNumber(entry.day);
+        const event = entry.eventId ? byId.get(entry.eventId) : undefined;
+        const appointment = event && eventOccursOnDay(event, calendarDayWindow(day, "UTC")) ? event : null;
+        const timing = entry.timing ?? appointmentTiming(appointment ?? undefined, day, "UTC");
+        const endDay = timing?.endDay == null ? day : fromDayNumber(timing.endDay);
+        return {
+          day: day.toString(), title: entry.title,
+          start: timing?.startTime ? `${day}T${timing.startTime}` : null,
+          end: timing?.endTime ? `${endDay}T${timing.endTime}` : null,
+          timeSource: entry.timing ? "local" : timing ? "appointment-UTC" : null,
+          mood: actualMoods.find(({ value }) => value === entry.mood)?.label ?? null,
+          spoons: entry.spoons, note: entry.note,
+          appointmentTitle: appointment?.title ?? null,
+          plannedSpoons: appointment ? plans?.get(appointment.id)?.spoons ?? null : null,
+        };
+      });
     },
   },
   {

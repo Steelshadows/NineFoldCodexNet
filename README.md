@@ -79,3 +79,16 @@ To invite someone, open **Administration** and choose **Create invitation**. Cop
 5. Verify sign-in, Hello World, and Calendar, and check CPU usage on the Workers Free plan. Migration `0011_monument_square.sql` adds Monument Square storage. Migration `0012_lists.sql` adds Lists storage and editor access. Migrations `0013_daily_reports.sql` and `0014_daily_report_timing.sql` add Dagrapport storage and optional activity times. Grant the apps to the accounts that should use them.
 
 Email delivery, recovery, and account suspension controls are later milestones. The owner setup command closes after successful enrollment. Keep access to the Cloudflare deployment account and both passkeys for recovery.
+
+### Dagrapport agent records
+
+Select Dagrapport records in Agent access to share individual entries, including notes, linked appointment titles and planned spoons. Existing spoon-balance keys have no records access. The owner must retain Dagrapport access. Linked details follow the owner's Calendar or Spoon Planner permissions, and planned spoons require Spoon Planner. Only appointments linked to a returned record and occurring on that day in UTC are included. Stored report times use local wall time. Fallback appointment times use UTC.
+
+Request `/agents?datarequest=dagrapport&addinf1=2027-01-01&addinf2=2027-01-31` with a scoped Bearer key. Both dates are inclusive, up to 31 days. Missing values are null and a blank note is an empty string.
+
+Run the access and response tests with Node 24 after `npm run build`.
+
+```sh
+npx esbuild tests/dagrapport-agent.mjs --bundle --platform=node --format=esm --loader:.html=text --outfile=.wrangler/tests/agent.mjs
+node .wrangler/tests/agent.mjs
+```
