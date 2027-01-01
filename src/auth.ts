@@ -12,6 +12,7 @@ import { isoBase64URL } from "@simplewebauthn/server/helpers";
 export interface Env {
   DB: D1Database;
   AUTH_LIMIT: RateLimit;
+  AGENT_LIMIT: RateLimit;
   APP_ORIGIN?: string;
   GOOGLE_CALENDAR_CLIENT_ID?: string;
   GOOGLE_CALENDAR_CLIENT_SECRET?: string;

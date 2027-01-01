@@ -1,3 +1,4 @@
+import { agentsPath, agentSettings, agentSettingsPath, readAgentData } from "./agents";
 import { displayNameLength, getAccount, listAccounts, parseDisplayName, renameAccount } from "./accounts";
 import { canAddPasskey, configuredOrigin, getSession, handleAuth, readJson, type Env, type Session } from "./auth";
 import { accessibleModules, accountAppGrants, changeAppAccess } from "./app-access";
@@ -34,11 +35,11 @@ const appAccessPath = "/admin/app-access";
 const adminNotificationsPath = "/admin/notifications";
 const layoutPath = "/preferences/home";
 const pagePaths = new Set([
-  "/", "/dashboard", "/app-store", "/settings", "/account", "/admin", appAccessPath, adminNotificationsPath, manageSharingPath,
+  "/", "/dashboard", "/app-store", "/settings", agentSettingsPath, "/account", "/admin", appAccessPath, adminNotificationsPath, manageSharingPath,
   ...appRoutes.keys(), ...storeRoutes.keys(),
 ]);
 const moduleForms = moduleRoutes.filter(({ form }) => form).map(({ path }) => path);
-const formPaths = new Set(["/dashboard", "/settings", layoutPath, appAccessPath, adminNotificationsPath, manageSharingPath,
+const formPaths = new Set(["/dashboard", "/settings", agentSettingsPath, layoutPath, appAccessPath, adminNotificationsPath, manageSharingPath,
   ...storeRoutes.keys(), ...moduleForms]);
 const invalidDisplayName = `Enter a display name between 1 and ${displayNameLength} characters on one line.`;
 
@@ -121,6 +122,7 @@ async function updateHomeShortcut(
 async function route(request: Request, env: Env, origin: URL) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (path === agentsPath) return readAgentData(request, env, url.searchParams);
   if (path === "/terms" || path === "/privacy") return legalPage(request.method, path, env);
   if (path.startsWith("/auth/")) return handleAuth(request, env, origin, path);
   const saving = request.method === "POST" && formPaths.has(path);
@@ -208,6 +210,7 @@ async function route(request: Request, env: Env, origin: URL) {
   if (path === "/invite") return invitation(session, preferences);
   if (path === "/") return home(session, preferences, catalog);
   if (path === "/app-store") return appStore(session, preferences, apps);
+  if (path === agentSettingsPath) return agentSettings(request, env.DB, session, preferences, origin);
   if (path === "/settings") return settings(session, preferences, url.searchParams.get("saved"));
   if (path === "/account") return account(session, canAddPasskey(session), preferences);
   if (path === "/admin" && session.role === "administrator") return administration(session, preferences);
@@ -252,7 +255,9 @@ export default {
         : new Response("The service is temporarily unavailable.", { status: 500 });
     }
     response.headers.set("Cache-Control", "no-store");
-    response.headers.set("Referrer-Policy", new URL(request.url).pathname === googleCallbackPath ? "no-referrer" : "same-origin");
+    const path = new URL(request.url).pathname;
+    const privateLink = path === agentsPath || path === agentSettingsPath || path === googleCallbackPath;
+    response.headers.set("Referrer-Policy", privateLink ? "no-referrer" : "same-origin");
     response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Content-Security-Policy",
       "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");

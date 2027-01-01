@@ -188,6 +188,10 @@ export function appDetails(
 export function settings(session: Session, appearance: Appearance, saved: string | null) {
   return page("Settings", `
     <h1>Settings</h1>
+    <section class="panel"><h2>Agent access</h2>
+      <p>Create or revoke optional read-only credentials for external assistants.</p>
+      <a class="secondary-link" href="/settings/agents">Manage agent access</a>
+    </section>
     <section class="panel" id="profile-settings">
       <h2>Profile</h2>
       ${saved === "name" ? '<p class="saved-status" role="status">Display name saved.</p>' : ""}

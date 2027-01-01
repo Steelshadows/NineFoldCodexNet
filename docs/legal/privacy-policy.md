@@ -27,6 +27,14 @@ NineFold uses account and app information to sign you in, remember settings, del
 - **List editors.** The list owner can give specific NineFold accounts access to view and edit a list, including its text and completion status. The owner can remove access or delete the list.
 - **Service providers and legal recipients.** Cloudflare hosts and protects NineFold and stores app data in Cloudflare D1. It processes information such as IP addresses and request metadata to deliver and secure the service. Google handles authorization and calendar access when you choose to import. Information may be disclosed where required by applicable law. Service processing can take place in other countries. Contact the operator for information about applicable transfer safeguards. [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) · [Google Privacy Policy](https://policies.google.com/privacy)
 
+## Optional agent access
+
+Agent access is off by default. In **Settings → Agent access**, you can explicitly create a read-only credential and choose what data it can disclose. Available datasets can include Calendar appointment titles and timing, Dagrapport daily spoon totals, tasks in lists you own, and appearance preferences. The public agent manual describes the available requests. Authorized requests return data from your NineFold account to the credential holder.
+
+A header key can cover multiple selected datasets and has the expiration you choose. A browsing link covers a single request and expires after 15 minutes. Treat both as secrets. NineFold stores a hash of the credential along with its name, scope, and expiration. You can revoke each credential in Settings. Revocation stops future authorized requests through that credential. Third parties may retain data they already received.
+
+Agent access is **not leak-proof**. Anyone who obtains a working credential can use it within its scope. Browsing links contain the credential in the URL, which can be retained in browser history, chats, infrastructure logs, or by the service you send it to. External assistants may process and retain requests, credentials, and data under their own privacy policies. This can include information about your health or routine depending on the dataset. Choose what to share and with whom before creating a credential.
+
 ## Google Calendar import
 
 You choose when to connect Google. NineFold asks for read-only permission to list calendars and read events. It reads calendar identifiers, names, and time zones so you can select calendars. For the calendars and date range you select, it reads event titles, dates and times, time zones, locations, descriptions, identifiers, and update, recurrence, and cancellation information. NineFold uses these details to create and update local copies in Calendar, show appointments in Spoon Planner, and display the applicable details to an account if you explicitly approve its read-only access.
