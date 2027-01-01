@@ -256,7 +256,8 @@ export default {
     }
     response.headers.set("Cache-Control", "no-store");
     const path = new URL(request.url).pathname;
-    const privateLink = path === agentsPath || path === agentSettingsPath || path === googleCallbackPath;
+    // The Settings forms need a same-origin policy so browsers send Origin on POST.
+    const privateLink = path === agentsPath || path === googleCallbackPath;
     response.headers.set("Referrer-Policy", privateLink ? "no-referrer" : "same-origin");
     response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Content-Security-Policy",
