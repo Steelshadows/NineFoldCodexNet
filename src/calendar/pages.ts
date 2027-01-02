@@ -57,7 +57,13 @@ function viewNavigation(day: CalendarDay, view: CalendarView) {
   </nav>`;
 }
 
-function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string) {
+function backgroundField(value?: number) {
+  return `<label class="calendar-all-day"><input type="checkbox" name="background" value="yes"${value ? " checked" : ""}>
+    Background task · hide its month marker</label>`;
+}
+
+export function eventDays(month: CalendarDay, events: EventSummary[], timeZone: string) {
+  events = events.filter(event => !event.background);
   const firstDay = dayNumber(month);
   const monthEnd = firstDay + month.daysInMonth;
   const days = new Set<number>();
@@ -259,10 +265,11 @@ export function googleEventDetails(
         <input type="hidden" name="operation" value="update">
         <input type="hidden" name="id" value="${escape(event.id)}">
         <input type="hidden" name="revision" value="${event.revision}">
+        ${backgroundField(event.background)}
         <label for="event-notes">Personal notes</label>
         <textarea id="event-notes" name="notes" rows="4" maxlength="${eventLimits.notes}">${escape(notes.slice(0, eventLimits.notes))}</textarea>
         <div class="app-actions">
-          <button type="submit">Save notes</button>
+          <button type="submit">Save changes</button>
           <a class="secondary-link" href="${back}">Back to Calendar</a>
           <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: event.id, remove: true, source }))}">Remove event</a>
         </div>
@@ -282,6 +289,13 @@ export function recurringEventDetails(
       <p>${escape(eventDateRange(day, event))}</p>
       ${event.location ? `<p>${escape(event.location)}</p>` : ""}
       ${event.notes ? `<p class="calendar-source-description">${escape(event.notes)}</p>` : ""}
+      <form method="post" action="${escape(calendarUrl(day, { source }))}">
+        <input type="hidden" name="operation" value="background">
+        <input type="hidden" name="id" value="${escape(event.id)}">
+        <input type="hidden" name="revision" value="${event.revision}">
+        ${backgroundField(event.background)}
+        <button type="submit">Save this occurrence</button>
+      </form>
       <div class="app-actions">
         <a class="action" href="${escape(calendarUrl(day, { series, source }))}">Edit series</a>
         <a class="secondary-link calendar-remove" href="${escape(calendarUrl(day, { event: event.id, source, remove: true }))}">Remove this occurrence</a>
@@ -338,6 +352,8 @@ export function eventEditor(
           </div>
         </div>
         ${!event || editSeries ? repeatControls(repeating?.fields ?? noRepeat, editSeries) : ""}
+        ${backgroundField(fields.background)}
+        ${editSeries ? "<small>Individual background choices are preserved.</small>" : ""}
         <label for="event-location">Location</label>
         <input id="event-location" name="location" type="text" maxlength="${eventLimits.location}"
           value="${escape(fields.location.slice(0, eventLimits.location))}">

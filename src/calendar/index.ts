@@ -39,17 +39,25 @@ const conflict = "This event changed on another device. Open it again before sav
 
 async function saveSeries(
   context: ModuleRequest, day: CalendarDay, deviceZone: string, form: FormData,
-  operation: "update-series" | "remove-series" | "remove-occurrence",
+  operation: "background" | "update-series" | "remove-series" | "remove-occurrence",
 ) {
   const { request, env: { DB: db }, session: { userId } } = context;
   const source = sourceFilter(request);
   const id = form.get("id");
-  const occurrence = operation === "remove-occurrence" && typeof id === "string" ? parseOccurrenceId(id) : null;
+  const occurrence = (operation === "remove-occurrence" || operation === "background") && typeof id === "string" ? parseOccurrenceId(id) : null;
   const seriesId = occurrence?.seriesId ?? id;
   const series = isUuid(seriesId) ? await getCalendarSeries(db, userId, seriesId) : null;
   if (!series) return calendarProblem(context, day, "Series not found.", 404);
   if (form.get("revision") !== String(series.revision)) return calendarProblem(context, day, conflict, 409);
 
+  if (operation === "background") {
+    if (!occurrence || !seriesOccurrence(series, occurrence.day)) return calendarProblem(context, day, "Event not found.", 404);
+    const backgroundDays = { ...series.event.backgroundDays, [occurrence.day]: Number(form.get("background") === "yes") };
+    if (!await updateCalendarSeries(db, userId, series, { ...series.event, backgroundDays }, series.rule)) {
+      return calendarProblem(context, day, conflict, 409);
+    }
+    return redirect(calendarUrl(day, { source, change: "saved" }));
+  }
   if (operation === "remove-series") {
     if (!await deleteCalendarSeries(db, userId, series)) return calendarProblem(context, day, conflict, 409);
     return redirect(calendarUrl(day, { source, change: "series-removed" }));
@@ -72,6 +80,7 @@ async function saveSeries(
     const error = "error" in validation ? validation.error : "Choose a frequency for this series.";
     return eventEditor(context, day, zone, series.id, inputs, template, error, editor);
   }
+  result.event.backgroundDays = series.event.backgroundDays;
   if (!await updateCalendarSeries(db, userId, series, result.event, validation.rule)) {
     return calendarProblem(context, day, conflict, 409);
   }
@@ -83,7 +92,7 @@ async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: s
   const form = await request.formData();
   const id = form.get("id");
   const operation = form.get("operation");
-  if (operation === "update-series" || operation === "remove-series" || operation === "remove-occurrence") {
+  if (operation === "background" || operation === "update-series" || operation === "remove-series" || operation === "remove-occurrence") {
     return saveSeries(context, day, deviceZone, form, operation);
   }
   if (!isUuid(id) || (operation !== "create" && operation !== "update" && operation !== "remove")) {
@@ -109,7 +118,7 @@ async function saveEvent(context: ModuleRequest, day: CalendarDay, deviceZone: s
     if (typeof value !== "string" || !validCalendarNotes(notes)) {
       return googleEventDetails(context, day, current, notes, "Enter shorter personal notes using plain text.");
     }
-    if (!await saveGoogleEventNotes(db, userId, current, notes)) return calendarProblem(context, day, conflict, 409);
+    if (!await saveGoogleEventNotes(db, userId, current, notes, Number(form.get("background") === "yes"))) return calendarProblem(context, day, conflict, 409);
     return redirect(calendarUrl(day, { source, change: "saved" }));
   }
 

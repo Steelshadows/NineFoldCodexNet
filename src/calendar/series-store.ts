@@ -8,10 +8,11 @@ interface SeriesRow {
   rule: string;
   revision: number;
   exclusions: string;
+  plannedFrom: number | null;
 }
 
 const seriesColumns = `
-  series.id, series.event, series.repeat_rule AS rule, series.revision,
+  series.id, series.event, series.repeat_rule AS rule, series.revision, json_extract(series.presets, '$[0].first') AS plannedFrom,
   (SELECT json_group_array(json_object('first', first_day, 'end', end_day) ORDER BY first_day, end_day)
     FROM calendar_series_exclusions WHERE owner_id = series.owner_id AND series_id = series.id) AS exclusions
 `;
@@ -19,7 +20,7 @@ const seriesColumns = `
 function decodeSeries(row: SeriesRow): CalendarSeries {
   return {
     id: row.id, revision: row.revision, event: JSON.parse(row.event) as EventInput, rule: JSON.parse(row.rule) as RepeatRule,
-    exclusions: JSON.parse(row.exclusions) as DayRange[],
+    plannedFrom: row.plannedFrom, exclusions: JSON.parse(row.exclusions) as DayRange[],
   };
 }
 

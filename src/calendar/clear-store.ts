@@ -66,7 +66,7 @@ export async function commitCalendarClear(db: D1Database, session: Session, id: 
     inspectSeries && excludePlanned ? plannedOccurrences(db, owner) : null,
   ]);
   const exclusions = series.flatMap((item) =>
-    exclusionsForWindow(item, window, planned?.get(item.id)).map((days) => ({ id: item.id, ...days })));
+    exclusionsForWindow(item, window, planned ? planned.get(item.id) ?? [] : undefined).map((days) => ({ id: item.id, ...days })));
   const ranges = JSON.stringify(exclusions);
   const currentSeries = inspectSeries ? `
     AND (SELECT COUNT(*) FROM calendar_series WHERE owner_id = ?) = ?
@@ -125,7 +125,7 @@ export async function commitCalendarClear(db: D1Database, session: Session, id: 
   if (native && !dated) {
     instructions.push(db.prepare(`
       DELETE FROM calendar_series WHERE owner_id = ? AND ${guard}
-      ${excludePlanned ? `AND NOT EXISTS (
+      ${excludePlanned ? `AND json_array_length(presets) = 0 AND NOT EXISTS (
         SELECT 1 FROM calendar_series_plans plan WHERE plan.owner_id = calendar_series.owner_id AND plan.series_id = calendar_series.id
       )` : ""}
     `).bind(owner, ...guardValues));

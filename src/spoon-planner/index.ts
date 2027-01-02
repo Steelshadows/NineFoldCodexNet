@@ -30,18 +30,35 @@ async function openAppointment(context: ModuleRequest, zone: string, day: Calend
     const plan = await getSpoonPlan(db, ownerId, event.id);
     if (shared) return sharedSpoonPlan(context, zone, day, event, plan, shared);
     const canReport = day.toString() <= todayIn(zone).toString() && (await accountAppGrants(db, session.userId)).has(reportKey);
+    const forceEnabled = event.repeat && await db.prepare("SELECT force_proliferate FROM users WHERE id = ?")
+      .bind(ownerId).first<number>("force_proliferate");
     return spoonPlanEditor(context, zone, day, event, plan ?? emptyPlan, {
+      forceEnabled: !!forceEnabled,
       reportLink: canReport ? reportUrl(day, { add: true, event: event.id }) : undefined,
     });
   }
-  const plan = parseSpoonPlan(await request.formData());
+  const form = await request.formData();
+  if (event.repeat && form.get("action") === "force-setting") {
+    await db.prepare(`
+      UPDATE users SET force_proliferate = ? WHERE id = ? AND active = 1
+        AND EXISTS (SELECT 1 FROM sessions WHERE user_id = users.id AND token_hash = ? AND expires_at > unixepoch())
+    `).bind(Number(form.get("enable") === "yes"), ownerId, session.sessionHash).run();
+    return redirect(plannerUrl(day, { event: event.id }));
+  }
+  const plan = parseSpoonPlan(form);
   if (!plan) {
     const saved = await getSpoonPlan(db, session.userId, event.id);
     return spoonPlanEditor(context, zone, day, event, saved ?? emptyPlan, {
       error: { message: "Use a listed mood, a whole spoon value from −12 to +12, and a note of 400 characters or fewer.", status: 400 },
     });
   }
-  if (!await saveSpoonPlan(db, session, event, plan)) {
+  const scope = form.get("scope") ?? "one";
+  const force = form.get("action") === "force";
+  if ((scope !== "one" && scope !== "future" && scope !== "all") || (force && scope === "one")) {
+    return plannerProblem(context, zone, day, "Select a series range before using Force proliferate.", 400);
+  }
+  if ((event.repeat && form.get("series-revision") !== String(event.revision))
+    || !await saveSpoonPlan(db, session, event, plan, scope, force)) {
     return spoonPlanEditor(context, zone, day, event, plan, {
       error: { message: "The appointment or plan changed. Go back and open the appointment again before saving.", status: 409 },
     });

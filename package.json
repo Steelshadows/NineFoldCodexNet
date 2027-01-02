@@ -11,7 +11,8 @@
     "build": "npm run check && npm run assets && wrangler deploy --dry-run --outdir .wrangler/build",
     "db:local": "wrangler d1 migrations apply DB --local",
     "owner:setup": "node scripts/owner-setup.mjs",
-    "test:square": "esbuild tests/monument-square.ts --bundle --platform=node --format=esm --outfile=.wrangler/tests/monument-square.mjs && node .wrangler/tests/monument-square.mjs"
+    "test:square": "esbuild tests/monument-square.ts --bundle --platform=node --format=esm --outfile=.wrangler/tests/monument-square.mjs && node .wrangler/tests/monument-square.mjs",
+    "test:series": "esbuild tests/series-plans.mjs --bundle --platform=node --format=esm --loader:.html=text --outfile=.wrangler/tests/series.mjs && node .wrangler/tests/series.mjs"
   },
   "dependencies": {
     "@js-temporal/polyfill": "0.5.1",

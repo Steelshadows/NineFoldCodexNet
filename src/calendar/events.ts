@@ -12,7 +12,7 @@ export type EventRange =
   | { startDay: number; endDay: number; startAt: null; endAt: null; timeZone: null }
   | { startDay: null; endDay: null; startAt: number; endAt: number; timeZone: string };
 
-type EventContent = EventRange & { title: string; location: string };
+type EventContent = EventRange & { background?: number; backgroundDays?: Record<string, number>; title: string; location: string };
 export type EventInput = EventContent & { notes: string };
 export type EventSummary = EventContent & { id: string; googleCalendar: string | null };
 export type CalendarEvent = EventInput & {
@@ -25,6 +25,7 @@ export type CalendarEvent = EventInput & {
 };
 
 export interface EventFields {
+  background?: number;
   title: string;
   location: string;
   notes: string;
@@ -36,7 +37,7 @@ export interface EventFields {
 }
 
 const eventColumns = `
-  id, title, location, start_day AS startDay, end_day AS endDay,
+  id, background, title, location, start_day AS startDay, end_day AS endDay,
   start_at AS startAt, end_at AS endAt, time_zone AS timeZone, google_calendar_name AS googleCalendar
 `;
 
@@ -107,16 +108,16 @@ export async function getCalendarEvent(db: D1Database, owner: string, id: string
 }
 
 function eventValues(event: EventInput) {
-  return [event.title, event.location, event.notes, event.startDay, event.endDay, event.startAt, event.endAt, event.timeZone];
+  return [event.background ?? 0, event.title, event.location, event.notes, event.startDay, event.endDay, event.startAt, event.endAt, event.timeZone];
 }
 
 export function prepareCalendarEvent(
   db: D1Database, owner: string, id: string, event: EventInput, afterSuccessfulWrite = false,
 ) {
   return db.prepare(`
-    INSERT INTO calendar_events (owner_id, id, title, location, notes, start_day, end_day, start_at, end_at, time_zone)
-    ${afterSuccessfulWrite ? "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1"
-      : "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_id, id) DO NOTHING"}
+    INSERT INTO calendar_events (owner_id, id, background, title, location, notes, start_day, end_day, start_at, end_at, time_zone)
+    ${afterSuccessfulWrite ? "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1"
+      : "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_id, id) DO NOTHING"}
   `).bind(owner, id, ...eventValues(event));
 }
 
@@ -128,7 +129,7 @@ export async function createCalendarEvent(db: D1Database, owner: string, id: str
 export async function updateCalendarEvent(db: D1Database, owner: string, current: CalendarEvent, event: EventInput) {
   const result = await db.prepare(`
     UPDATE calendar_events
-    SET title = ?, location = ?, notes = ?, start_day = ?, end_day = ?, start_at = ?, end_at = ?, time_zone = ?,
+    SET background = ?, title = ?, location = ?, notes = ?, start_day = ?, end_day = ?, start_at = ?, end_at = ?, time_zone = ?,
       revision = revision + 1
     WHERE owner_id = ? AND id = ? AND revision = ? AND google_calendar_id IS NULL
   `).bind(...eventValues(event), owner, current.id, current.revision).run();
@@ -139,11 +140,11 @@ export function validCalendarNotes(notes: string) {
   return notes.length <= eventLimits.notes && !notes.includes("\0");
 }
 
-export async function saveGoogleEventNotes(db: D1Database, owner: string, event: CalendarEvent, notes: string) {
+export async function saveGoogleEventNotes(db: D1Database, owner: string, event: CalendarEvent, notes: string, background: number) {
   const result = await db.prepare(`
-    UPDATE calendar_events SET notes = ?, revision = revision + 1
+    UPDATE calendar_events SET notes = ?, background = ?, revision = revision + 1
     WHERE owner_id = ? AND id = ? AND revision = ? AND google_calendar_id IS NOT NULL
-  `).bind(notes, owner, event.id, event.revision).run();
+  `).bind(notes, background, owner, event.id, event.revision).run();
   return result.meta.changes === 1;
 }
 
@@ -160,7 +161,7 @@ export function eventFields(day: CalendarDay, event?: CalendarEvent): EventField
     startDate: day.toString(), endDate: day.toString(), startTime: "09:00", endTime: "10:00",
   };
   if (!event) return defaults;
-  const text = { title: event.title, location: event.location, notes: event.notes };
+  const text = { background: event.background, title: event.title, location: event.location, notes: event.notes };
   if (event.startDay !== null) {
     return {
       ...defaults, ...text, allDay: true,
@@ -182,7 +183,7 @@ export function readEventFields(form: FormData): EventFields {
     return typeof value === "string" ? value.trim() : "";
   };
   return {
-    title: field("title"), location: field("location"), notes: field("notes"), allDay: form.get("all-day") === "yes",
+    background: Number(form.get("background") === "yes"), title: field("title"), location: field("location"), notes: field("notes"), allDay: form.get("all-day") === "yes",
     startDate: field("start-date"), endDate: field("end-date"), startTime: field("start-time"), endTime: field("end-time"),
   };
 }
@@ -203,11 +204,11 @@ export function validateEvent(fields: EventFields, timeZone: string): { event: E
     const startDay = dayNumber(start);
     const lastDay = dayNumber(end);
     if (lastDay < startDay) return { error: "Choose a last day on or after the start date." };
-    return { event: { title, location, notes, startDay, endDay: lastDay + 1, startAt: null, endAt: null, timeZone: null } };
+    return { event: { background: fields.background, title, location, notes, startDay, endDay: lastDay + 1, startAt: null, endAt: null, timeZone: null } };
   }
   const startAt = localInstant(start, fields.startTime, timeZone);
   const endAt = localInstant(end, fields.endTime, timeZone);
   if (startAt === null || endAt === null) return { error: "Choose valid start and end times in the shown time zone." };
   if (endAt <= startAt) return { error: "The end must be after the start." };
-  return { event: { title, location, notes, startAt, endAt, timeZone, startDay: null, endDay: null } };
+  return { event: { background: fields.background, title, location, notes, startAt, endAt, timeZone, startDay: null, endDay: null } };
 }

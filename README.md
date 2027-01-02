@@ -92,3 +92,13 @@ Run the access and response tests with Node 24 after `npm run build`.
 npx esbuild tests/dagrapport-agent.mjs --bundle --platform=node --format=esm --loader:.html=text --outfile=.wrangler/tests/agent.mjs
 node .wrangler/tests/agent.mjs
 ```
+
+### Background tasks and recurring plans
+
+In Calendar, select **Background task** to omit an appointment from the monthly markers. Other appointments on that day still count. Daily views, Spoon Planner and Dagrapport keep the appointment. NineFold series support a default and individual background choices. Imported appointments store the choice locally.
+
+In Spoon Planner, open a repeating NineFold appointment and choose this occurrence, this and future occurrences, or the entire series. Save updates the selected appointment and fills gaps in the chosen range with its mood, spoons and note. A zero-spoon plan counts as planned. Presets use ordered start days so open-ended series need no advance expansion. Individual plans take precedence. Calendar clearing with planned appointments excluded protects both kinds of plan.
+
+Under **Series settings**, the account owner can enable **Force proliferate**. This defaults to off. After enabling it, choose a series range and expand **Overwrite existing plans** to replace presets and individual plans in that range. The server checks the account preference when saving.
+
+Apply migration 0016 before deploying. Run `npm run build` and `npm run test:series` on Node 24 to check the build and exercise the migrations and recurring plans in memory.

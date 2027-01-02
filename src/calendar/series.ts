@@ -16,6 +16,7 @@ export interface CalendarSeries {
   rule: RepeatRule;
   revision: number;
   exclusions: DayRange[];
+  plannedFrom?: number | null;
 }
 
 export function parseOccurrenceId(id: string) {
@@ -114,7 +115,7 @@ function* availableSlots(series: CalendarSeries, anchor: number, days: DayRange,
 }
 
 function occurrence(series: CalendarSeries, schedule: ReturnType<typeof seriesSchedule>, day: number): CalendarEvent {
-  const base = { ...seriesEditorEvent(series), id: `${series.id}.${day}`, repeat: { seriesId: series.id, day } };
+  const base = { ...seriesEditorEvent(series), background: series.event.backgroundDays?.[day] ?? series.event.background, id: `${series.id}.${day}`, repeat: { seriesId: series.id, day } };
   if (!schedule.startAt) return {
     ...base, startDay: day, endDay: day + schedule.duration, startAt: null, endAt: null, timeZone: null,
   };
@@ -136,10 +137,14 @@ export function expandSeries(series: CalendarSeries, window: CalendarDateWindow)
   return Array.from(availableSlots(series, schedule.anchor, range), (day) => occurrence(series, schedule, day));
 }
 
-export function exclusionsForWindow(series: CalendarSeries, window: CalendarDateWindow, protectedDays: number[] = []) {
+export function exclusionsForWindow(series: CalendarSeries, window: CalendarDateWindow, protectedDays?: number[]) {
   const schedule = seriesSchedule(series);
   const range = matchingSlots(series, schedule, window);
-  if (!protectedDays.length) {
+  if (protectedDays && series.plannedFrom != null) {
+    range.end = Math.min(range.end, series.plannedFrom);
+    if (range.end <= range.first) return [];
+  }
+  if (!protectedDays?.length) {
     return availableSlots(series, schedule.anchor, range).next().done ? [] : [range];
   }
   const exclusions = [...series.exclusions, ...protectedDays.map((day) => ({ first: day, end: day + 1 }))]
