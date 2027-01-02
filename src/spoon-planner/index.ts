@@ -34,7 +34,7 @@ async function openAppointment(context: ModuleRequest, zone: string, day: Calend
       .bind(ownerId).first<number>("force_proliferate");
     return spoonPlanEditor(context, zone, day, event, plan ?? emptyPlan, {
       forceEnabled: !!forceEnabled,
-      reportLink: canReport ? reportUrl(day, { add: true, event: event.id }) : undefined,
+      reportLink: canReport ? reportUrl(day, { add: true, event: event.id, fromPlanner: true }) : undefined,
     });
   }
   const form = await request.formData();

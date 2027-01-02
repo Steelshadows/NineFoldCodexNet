@@ -1,3 +1,4 @@
+import { handleDagrapport } from "../src/dagrapport/index";
 import { handleSpoonPlanner } from "../src/spoon-planner/index";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -82,3 +83,27 @@ assert.deepEqual([...plans.values()].map(p => p.spoons).sort(), [4,8,8]);
 assert(await save(4, 1, "all", true));
 assert.equal((await read(1)).spoons, 1);
 assert.equal((await read(5)).spoons, 1);
+
+// Follow the actual planner link and compare with a direct Dagrapport request.
+sql.exec("INSERT INTO account_app_access(account_id,app_key,granted_at) VALUES ('me','dagrapport',0)");
+const link = (await (await open()).text()).match(/href="([^"]+)">Log in Dagrapport/)[1].replaceAll("&amp;", "&");
+const url = new URL(link, "https://example.org");
+function report(target) {
+  return handleDagrapport({ request: new Request(target), session, env: { DB: db }, appearance: { theme: "light" } });
+}
+assert(await save(4, 0, "one"));
+const draft = await (await report(url)).text();
+assert.match(draft, /value="excited" selected/);
+assert.match(draft, /data-record-spoons checked/);
+assert.match(draft, />0<\/textarea>/);
+const direct = new URL(url);
+direct.searchParams.delete("from");
+assert.doesNotMatch(await (await report(direct)).text(), /data-record-spoons checked|value="excited" selected|>0<\/textarea>/);
+const inherited = new URL(url);
+inherited.searchParams.set("event", id(6));
+inherited.searchParams.set("day", "1970-01-07");
+assert.match(await (await report(inherited)).text(), />1<\/textarea>/);
+const existing = crypto.randomUUID();
+sql.prepare("INSERT INTO daily_reports(owner_id,id,report_day,title,event_id,created_at) VALUES ('me',?,4,'Actual',?,0)")
+  .run(existing, id(4));
+assert.ok((await report(url)).headers.get("location").includes(existing));

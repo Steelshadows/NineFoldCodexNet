@@ -8,7 +8,7 @@ import type { ModuleRequest } from "../modules";
 import { redirect } from "../pages";
 import type { SharedAppView } from "../sharing/paths";
 import { spoonPlannerKey } from "../spoon-planner/pages";
-import { listSpoonPlans } from "../spoon-planner/plans";
+import { getSpoonPlan, listSpoonPlans } from "../spoon-planner/plans";
 import { exportReports } from "./export";
 import {
   appointmentTiming, dayOnOrBefore, readReportFields, reportFields, retroactiveEvent, validateReport,
@@ -125,6 +125,16 @@ export async function handleDagrapport(context: ModuleRequest, shared?: SharedAp
     if (prefill) {
       const previous = await reportForAppointment(db, session.userId, dayNumber(view.day), prefill.id);
       if (previous) return redirect(reportUrl(view.day, { entry: previous }));
+      if (view.planner && query.get("from") === "planner") {
+        const fields = reportFields(undefined, prefill, appointmentTiming(prefill, view.day, zone));
+        const plan = await getSpoonPlan(db, session.userId, prefill.id);
+        if (plan) {
+          fields.mood = plan.mood ?? "";
+          fields.spoons = String(plan.spoons);
+          fields.note = plan.note;
+        }
+        return reportEditor(context, view, crypto.randomUUID(), fields, appointments);
+      }
     }
     const originalTiming = entry?.timing === null
       ? appointmentTiming(appointments.find((event) => event.id === entry.eventId), view.day, zone) : null;
